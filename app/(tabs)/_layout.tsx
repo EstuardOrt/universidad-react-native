@@ -1,35 +1,68 @@
-import { Tabs } from 'expo-router';
-import React from 'react';
+import { tabs } from "@/constants/data";
+// Ya no necesitamos importar 'colors' si usamos el hexadecimal directamente
+import { components } from "@/constants/theme";
+import clsx from "clsx";
+import { Tabs } from "expo-router";
+import { Image, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { HapticTab } from '@/components/haptic-tab';
-import { IconSymbol } from '@/components/ui/icon-symbol';
-import { Colors } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
+// Interfaz para las propiedades del icono (opcional si usas TypeScript estricto)
+interface TabIconProps {
+  focused: boolean;
+  icon: any;
+}
 
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
+const TabIcon = ({ focused, icon }: TabIconProps) => {
+  return (
+    <View className="tabs-icon">
+      {/* Reemplazamos 'tabs-active' por tu clase personalizada 'bg-udvgold' */}
+      <View className={clsx("tabs-pill", focused && "bg-udvgold")}>
+        <Image source={icon} className="tabs-glyph" />
+      </View>
+    </View>
+  );
+};
+
+const TabLayout = () => {
+  const insets = useSafeAreaInsets();
+  const tabbar = components.tabbar;
 
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: Colors[colorScheme ?? 'light'].tint,
         headerShown: false,
-        tabBarButton: HapticTab,
-      }}>
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: 'Home',
-          tabBarIcon: ({ color }) => <IconSymbol size={28} name="house.fill" color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="explore"
-        options={{
-          title: 'Explore',
-          tabBarIcon: ({ color }) => <IconSymbol size={28} name="paperplane.fill" color={color} />,
-        }}
-      />
+        tabBarShowLabel: false,
+        tabBarStyle: {
+          position: "absolute",
+          bottom: Math.max(insets.bottom, tabbar.horizontalInset),
+          height: tabbar.height,
+          marginHorizontal: tabbar.horizontalInset,
+          borderRadius: tabbar.borderRadius,
+          // Asignamos el valor exacto de tu variable --color-udvblue
+          backgroundColor: "#083e8c",
+          borderTopWidth: 0,
+          elevation: 0,
+        },
+        tabBarItemStyle: {
+          paddingVertical: tabbar.height / 2 - tabbar.iconFrame / 1.6,
+        },
+      }}
+    >
+      {/* Mapeo dinámico de las pestañas principales */}
+      {tabs.map((tab) => (
+        <Tabs.Screen
+          key={tab.name}
+          name={tab.name}
+          options={{
+            title: tab.title,
+            tabBarIcon: ({ focused }) => (
+              <TabIcon focused={focused} icon={tab.icon} />
+            ),
+          }}
+        />
+      ))}
     </Tabs>
   );
-}
+};
+
+export default TabLayout;

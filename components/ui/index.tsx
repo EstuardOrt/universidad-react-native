@@ -1,0 +1,109 @@
+import React from "react";
+import {
+    Text,
+    TextInput,
+    TextInputProps,
+    TextProps,
+    TouchableOpacity,
+    TouchableOpacityProps,
+    View,
+    ViewProps,
+} from "react-native";
+
+interface UDVButtonProps extends TouchableOpacityProps {
+  label: string;
+  variant?: "primary" | "secondary" | "outline";
+}
+
+export const UDVButton: React.FC<UDVButtonProps> = ({
+  label,
+  variant = "primary",
+  className = "",
+  ...props
+}) => {
+  const baseStyles =
+    "p-4 rounded-lg items-center justify-center active:opacity-80";
+  const variants = {
+    primary: "bg-udvblue",
+    secondary: "bg-udvgold",
+    outline: "border-2 border-udvblue bg-transparent",
+  };
+  const textColors = {
+    primary: "text-white",
+    secondary: "text-udvblue",
+    outline: "text-udvblue",
+  };
+
+  return (
+    <TouchableOpacity
+      className={`${baseStyles} ${variants[variant]} ${className}`}
+      {...props}
+    >
+      <Text className={`${textColors[variant]} font-bold text-lg`}>
+        {label}
+      </Text>
+    </TouchableOpacity>
+  );
+};
+
+interface UDVInputProps extends TextInputProps {
+  label?: string;
+}
+
+export const UDVInput: React.FC<UDVInputProps> = ({
+  label,
+  className = "",
+  ...props
+}) => {
+  return (
+    <View className={`mb-4 ${className}`}>
+      {label && (
+        <Text className="text-udvblue font-semibold mb-2">{label}</Text>
+      )}
+      <TextInput
+        className="bg-white border border-slate-200 p-4 rounded-lg text-lg text-slate-800 focus:border-udvgold"
+        placeholderTextColor="#94a3b8"
+        {...props}
+      />
+    </View>
+  );
+};
+
+export const UDVCard: React.FC<ViewProps> = ({
+  children,
+  className = "",
+  ...props
+}) => {
+  return (
+    <View
+      className={`bg-udvbg p-8 rounded-2xl shadow-sm ${className}`}
+      {...props}
+    >
+      {children}
+    </View>
+  );
+};
+
+export const UDVHeading: React.FC<TextProps> = ({
+  children,
+  className = "",
+  ...props
+}) => {
+  return (
+    <Text className={`text-udvblue text-3xl font-bold ${className}`} {...props}>
+      {children}
+    </Text>
+  );
+};
+
+export const UDVContainer: React.FC<ViewProps> = ({
+  children,
+  className = "",
+  ...props
+}) => {
+  return (
+    <View className={`flex-1 bg-white p-4 ${className}`} {...props}>
+      {children}
+    </View>
+  );
+};

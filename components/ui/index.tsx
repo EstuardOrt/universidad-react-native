@@ -1,14 +1,18 @@
 import React from "react";
 import {
-    Text,
-    TextInput,
-    TextInputProps,
-    TextProps,
-    TouchableOpacity,
-    TouchableOpacityProps,
-    View,
-    ViewProps,
+  Text,
+  TextInput,
+  TextInputProps,
+  TextProps,
+  TouchableOpacity,
+  TouchableOpacityProps,
+  View,
+  ViewProps,
 } from "react-native";
+import { styled } from "nativewind";
+import { SafeAreaView as RNSafeAreaView, NativeSafeAreaViewProps } from "react-native-safe-area-context";
+
+const StyledSafeAreaView = styled(RNSafeAreaView);
 
 interface UDVButtonProps extends TouchableOpacityProps {
   label: string;
@@ -56,7 +60,7 @@ export const UDVInput: React.FC<UDVInputProps> = ({
   ...props
 }) => {
   return (
-    <View className={`mb-4 ${className}`}>
+    <View className={`mb-4 m-2 ${className}`}>
       {label && (
         <Text className="text-udvblue font-semibold mb-2">{label}</Text>
       )}
@@ -76,7 +80,7 @@ export const UDVCard: React.FC<ViewProps> = ({
 }) => {
   return (
     <View
-      className={`bg-udvbg p-8 rounded-2xl shadow-sm ${className}`}
+      className={`bg-udvbg p-8 m-2 rounded-2xl shadow-sm ${className}`}
       {...props}
     >
       {children}
@@ -90,20 +94,23 @@ export const UDVHeading: React.FC<TextProps> = ({
   ...props
 }) => {
   return (
-    <Text className={`text-udvblue text-3xl font-bold ${className}`} {...props}>
+    <Text
+      className={`text-udvblue text-3xl m-2 font-bold ${className}`}
+      {...props}
+    >
       {children}
     </Text>
   );
 };
 
-export const UDVContainer: React.FC<ViewProps> = ({
+export const UDVContainer: React.FC<NativeSafeAreaViewProps> = ({
   children,
   className = "",
   ...props
 }) => {
   return (
-    <View className={`flex-1 bg-white p-4 ${className}`} {...props}>
+    <StyledSafeAreaView className={`flex-1 bg-white p-2 ${className}`} {...props}>
       {children}
-    </View>
+    </StyledSafeAreaView>
   );
 };

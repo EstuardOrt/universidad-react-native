@@ -4,6 +4,8 @@ import {
   UDVContainer,
   UDVHeading,
   UDVInput,
+  UDVDateInput,
+  UDVCuiInput,
 } from "@/components/ui";
 import { GUATEMALA_DATA } from "@/constants/guatemala";
 import { NIVELES_ACADEMICOS } from "@/constants/titulos";
@@ -17,9 +19,7 @@ import {
   Alert,
   FlatList,
   Image,
-  KeyboardAvoidingView,
   Modal,
-  Platform,
   ScrollView,
   Text,
   TouchableOpacity,
@@ -86,7 +86,6 @@ const SearchInvestigador = () => {
   const [addTitleModalVisible, setAddTitleModalVisible] = useState(false);
 
   const [form, setForm] = useState<Investigador | null>(null);
-  const [dateError, setDateError] = useState("");
 
   const [nuevoTitulo, setNuevoTitulo] = useState<Titulo>({
     nivelAcademico: "",
@@ -128,41 +127,6 @@ const SearchInvestigador = () => {
     } finally {
       setLoading(false);
     }
-  };
-
-  const formatDatePicker = (text: string) => {
-    if (!form) return "";
-    if (text.length < form.fechaNacimiento.length) {
-      if (form.fechaNacimiento.endsWith("/")) return text.slice(0, -1);
-      return text;
-    }
-    const cleaned = text.replace(/\D/g, "");
-    let formatted = "";
-    if (cleaned.length > 0) {
-      formatted = cleaned.slice(0, 2);
-      if (cleaned.length > 2) {
-        formatted += "/" + cleaned.slice(2, 4);
-        if (cleaned.length > 4) formatted += "/" + cleaned.slice(4, 8);
-      } else if (cleaned.length === 2) formatted += "/";
-    }
-
-    if (cleaned.length >= 2) {
-      const day = parseInt(cleaned.slice(0, 2));
-      if (day > 31 || day === 0) setDateError("Día inválido (01-31)");
-      else setDateError("");
-    }
-    if (cleaned.length >= 4) {
-      const month = parseInt(cleaned.slice(2, 4));
-      if (month > 12 || month === 0) setDateError("Mes inválido (01-12)");
-      else {
-        const day = parseInt(cleaned.slice(0, 2));
-        const daysInMonth = new Date(2000, month, 0).getDate();
-        if (day > daysInMonth)
-          setDateError(`Este mes solo tiene ${daysInMonth} días`);
-        else setDateError("");
-      }
-    }
-    return formatted.slice(0, 10);
   };
 
   const handleUpdate = async (section: 'personal' | 'contact') => {
@@ -236,238 +200,230 @@ const SearchInvestigador = () => {
           headerTintColor: "#083e8c",
         }}
       />
-      <UDVContainer edges={["bottom", "left", "right"]}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
-          style={{ flex: 1 }}
-          keyboardVerticalOffset={100}
-        >
-          <ScrollView showsVerticalScrollIndicator={false}>
-            <UDVCard className="mb-6">
-              <UDVHeading className="mb-4">Búsqueda por CUI</UDVHeading>
-              <View className="flex-row items-end">
-                <View className="flex-1">
-                  <UDVInput
-                    placeholder="Ingresa CUI..."
-                    keyboardType="numeric"
-                    value={searchCui}
-                    onChangeText={setSearchCui}
-                    className="m-0"
-                  />
-                </View>
-                <TouchableOpacity
-                  onPress={handleSearch}
-                  className="bg-udvblue p-4 rounded-lg ml-2 mb-4 h-[58px] justify-center"
-                >
-                  <Text className="text-white font-bold">Buscar</Text>
-                </TouchableOpacity>
+      <UDVContainer keyboardAvoiding edges={["bottom", "left", "right"]}>
+        <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+          <UDVCard className="mb-6">
+            <UDVHeading className="mb-4">Búsqueda por CUI</UDVHeading>
+            <View className="flex-row items-end">
+              <View className="flex-1">
+                <UDVCuiInput
+                  placeholder="Ingresa CUI..."
+                  value={searchCui}
+                  onChangeText={setSearchCui}
+                  className="m-0"
+                />
               </View>
-            </UDVCard>
+              <TouchableOpacity
+                onPress={handleSearch}
+                className="bg-udvblue p-4 rounded-lg ml-2 mb-4 h-[58px] justify-center"
+              >
+                <Text className="text-white font-bold">Buscar</Text>
+              </TouchableOpacity>
+            </View>
+          </UDVCard>
 
-            {loading && !investigador && (
-              <ActivityIndicator size="large" color="#083e8c" />
-            )}
+          {loading && !investigador && (
+            <ActivityIndicator size="large" color="#083e8c" />
+          )}
 
-            {investigador && form && (
-              <>
-                <UDVCard>
-                  <View className="flex-row justify-between items-center mb-6">
-                    <UDVHeading className="mb-0 flex-1">Datos del Investigador</UDVHeading>
-                    <TouchableOpacity onPress={() => setIsEditingPersonal(!isEditingPersonal)} className="ml-4">
-                      <Image
-                        source={require("@/assets/icons/editar.png")}
-                        className="w-8 h-8"
-                        style={{ tintColor: isEditingPersonal ? "#cca329" : "#083e8c" }}
-                      />
-                    </TouchableOpacity>
-                  </View>
+          {investigador && form && (
+            <>
+              <UDVCard>
+                <View className="flex-row justify-between items-center mb-6">
+                  <UDVHeading className="mb-0 flex-1">Datos del Investigador</UDVHeading>
+                  <TouchableOpacity onPress={() => setIsEditingPersonal(!isEditingPersonal)} className="ml-4">
+                    <Image
+                      source={require("@/assets/icons/editar.png")}
+                      className="w-8 h-8"
+                      style={{ tintColor: isEditingPersonal ? "#cca329" : "#083e8c" }}
+                    />
+                  </TouchableOpacity>
+                </View>
 
-                  <UDVInput
-                    label="Nombres"
-                    value={form.nombres}
-                    onChangeText={(text) => setForm({ ...form, nombres: text })}
-                    editable={isEditingPersonal}
-                  />
-                  <UDVInput
-                    label="Apellidos"
-                    value={form.apellidos}
-                    onChangeText={(text) =>
-                      setForm({ ...form, apellidos: text })
-                    }
-                    editable={isEditingPersonal}
-                  />
+                <UDVInput
+                  label="Nombres"
+                  value={form.nombres}
+                  onChangeText={(text) => setForm({ ...form, nombres: text })}
+                  editable={isEditingPersonal}
+                />
+                <UDVInput
+                  label="Apellidos"
+                  value={form.apellidos}
+                  onChangeText={(text) =>
+                    setForm({ ...form, apellidos: text })
+                  }
+                  editable={isEditingPersonal}
+                />
 
-                  <UDVInput label="CUI" value={form.cui} editable={false} />
+                <UDVInput label="CUI" value={form.cui} editable={false} />
 
-                  <UDVInput
-                    label="Fecha de Nacimiento"
-                    value={form.fechaNacimiento}
-                    onChangeText={(text) =>
-                      setForm({
-                        ...form,
-                        fechaNacimiento: formatDatePicker(text),
-                      })
-                    }
-                    error={dateError}
-                    editable={isEditingPersonal}
-                  />
+                <UDVDateInput
+                  label="Fecha de Nacimiento"
+                  value={form.fechaNacimiento}
+                  onChangeText={(text) =>
+                    setForm({
+                      ...form,
+                      fechaNacimiento: text,
+                    })
+                  }
+                  editable={isEditingPersonal}
+                />
 
-                  <View className="mb-4 m-2">
-                    <Text className="text-udvblue font-semibold mb-2">
-                      Departamento
+                <View className="mb-4 m-2">
+                  <Text className="text-udvblue font-semibold mb-2">
+                    Departamento
+                  </Text>
+                  <TouchableOpacity
+                    onPress={() => setDeptoModalVisible(true)}
+                    className={`bg-white border border-slate-200 p-4 rounded-lg ${!isEditingPersonal ? "opacity-50 bg-slate-50" : ""}`}
+                    disabled={!isEditingPersonal}
+                  >
+                    <Text className="text-lg text-slate-800">
+                      {form.departamentoNacimiento || "No especificado"}
                     </Text>
-                    <TouchableOpacity
-                      onPress={() => setDeptoModalVisible(true)}
-                      className={`bg-white border border-slate-200 p-4 rounded-lg ${!isEditingPersonal ? "opacity-50 bg-slate-50" : ""}`}
-                      disabled={!isEditingPersonal}
-                    >
-                      <Text className="text-lg text-slate-800">
-                        {form.departamentoNacimiento || "No especificado"}
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
+                  </TouchableOpacity>
+                </View>
 
-                  <View className="mb-4 m-2">
-                    <Text className="text-udvblue font-semibold mb-2">
-                      Municipio
+                <View className="mb-4 m-2">
+                  <Text className="text-udvblue font-semibold mb-2">
+                    Municipio
+                  </Text>
+                  <TouchableOpacity
+                    onPress={() => setMuniModalVisible(true)}
+                    className={`bg-white border border-slate-200 p-4 rounded-lg ${!isEditingPersonal ? "opacity-50 bg-slate-50" : ""}`}
+                    disabled={!isEditingPersonal}
+                  >
+                    <Text className="text-lg text-slate-800">
+                      {form.municipioNacimiento || "No especificado"}
                     </Text>
-                    <TouchableOpacity
-                      onPress={() => setMuniModalVisible(true)}
-                      className={`bg-white border border-slate-200 p-4 rounded-lg ${!isEditingPersonal ? "opacity-50 bg-slate-50" : ""}`}
-                      disabled={!isEditingPersonal}
-                    >
-                      <Text className="text-lg text-slate-800">
-                        {form.municipioNacimiento || "No especificado"}
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
+                  </TouchableOpacity>
+                </View>
 
-                  <View className="mb-4 m-2">
-                    <Text className="text-udvblue font-semibold mb-2">
-                      Facultad
+                <View className="mb-4 m-2">
+                  <Text className="text-udvblue font-semibold mb-2">
+                    Facultad
+                  </Text>
+                  <TouchableOpacity
+                    onPress={() => setFacultadModalVisible(true)}
+                    className={`bg-white border border-slate-200 p-4 rounded-lg ${!isEditingPersonal ? "opacity-50 bg-slate-50" : ""}`}
+                    disabled={!isEditingPersonal}
+                  >
+                    <Text className="text-lg text-slate-800">
+                      {getFacultadNombre()}
                     </Text>
-                    <TouchableOpacity
-                      onPress={() => setFacultadModalVisible(true)}
-                      className={`bg-white border border-slate-200 p-4 rounded-lg ${!isEditingPersonal ? "opacity-50 bg-slate-50" : ""}`}
-                      disabled={!isEditingPersonal}
-                    >
-                      <Text className="text-lg text-slate-800">
-                        {getFacultadNombre()}
-                      </Text>
-                    </TouchableOpacity>
+                  </TouchableOpacity>
+                </View>
+
+                <UDVInput
+                  label="Área Científica"
+                  value={form.areaCientifica}
+                  onChangeText={(text) =>
+                    setForm({ ...form, areaCientifica: text })
+                  }
+                  editable={isEditingPersonal}
+                />
+
+                {isEditingPersonal && (
+                  <View className="mt-4">
+                    <UDVButton
+                      label="Guardar Datos Personales"
+                      variant="primary"
+                      onPress={() => handleUpdate('personal')}
+                    />
                   </View>
+                )}
+              </UDVCard>
 
-                  <UDVInput
-                    label="Área Científica"
-                    value={form.areaCientifica}
-                    onChangeText={(text) =>
-                      setForm({ ...form, areaCientifica: text })
-                    }
-                    editable={isEditingPersonal}
-                  />
+              <UDVCard className="mt-6">
+                <View className="flex-row justify-between items-center mb-6">
+                  <UDVHeading className="mb-0">Contacto</UDVHeading>
+                  <TouchableOpacity onPress={() => setIsEditingContact(!isEditingContact)}>
+                    <Image
+                      source={require("@/assets/icons/editar.png")}
+                      className="w-8 h-8"
+                      style={{ tintColor: isEditingContact ? "#cca329" : "#083e8c" }}
+                    />
+                  </TouchableOpacity>
+                </View>
+                
+                <UDVInput
+                  label="Correo"
+                  value={form.correo}
+                  onChangeText={(text) => setForm({ ...form, correo: text })}
+                  editable={isEditingContact}
+                />
+                <UDVInput
+                  label="Teléfono"
+                  value={form.telefono}
+                  onChangeText={(text) =>
+                    setForm({ ...form, telefono: text })
+                  }
+                  editable={isEditingContact}
+                />
+                <UDVInput
+                  label="Celular"
+                  value={form.celular}
+                  onChangeText={(text) => setForm({ ...form, celular: text })}
+                  editable={isEditingContact}
+                />
+                <UDVInput
+                  label="Dirección"
+                  value={form.direccion}
+                  onChangeText={(text) =>
+                    setForm({ ...form, direccion: text })
+                  }
+                  editable={isEditingContact}
+                  multiline
+                  numberOfLines={3}
+                />
 
-                  {isEditingPersonal && (
-                    <View className="mt-4">
-                      <UDVButton
-                        label="Guardar Datos Personales"
-                        variant="primary"
-                        onPress={() => handleUpdate('personal')}
-                      />
+                {isEditingContact && (
+                  <View className="mt-4">
+                    <UDVButton
+                      label="Guardar Contacto"
+                      variant="primary"
+                      onPress={() => handleUpdate('contact')}
+                    />
+                  </View>
+                )}
+              </UDVCard>
+
+              <UDVCard className="mt-6">
+                <View className="flex-row justify-between items-center mb-6">
+                  <UDVHeading className="mb-0">Títulos Académicos</UDVHeading>
+                  <TouchableOpacity
+                    onPress={() => setAddTitleModalVisible(true)}
+                  >
+                    <Image
+                      source={require("@/assets/icons/agregar.png")}
+                      className="w-8 h-8"
+                      style={{ tintColor: "#083e8c" }}
+                    />
+                  </TouchableOpacity>
+                </View>
+
+                {(investigador.titulos || []).length === 0 ? (
+                  <Text className="text-slate-400 italic">
+                    No hay títulos registrados.
+                  </Text>
+                ) : (
+                  investigador.titulos.map((t, index) => (
+                    <View
+                      key={index}
+                      className="mb-4 p-3 bg-slate-50 rounded-lg border border-slate-100"
+                    >
+                      <Text className="font-bold text-udvblue">
+                        {t.nivelAcademico}
+                      </Text>
+                      <Text className="text-slate-700">{t.nombreTitulo}</Text>
                     </View>
-                  )}
-                </UDVCard>
-
-                <UDVCard className="mt-6">
-                  <View className="flex-row justify-between items-center mb-6">
-                    <UDVHeading className="mb-0">Contacto</UDVHeading>
-                    <TouchableOpacity onPress={() => setIsEditingContact(!isEditingContact)}>
-                      <Image
-                        source={require("@/assets/icons/editar.png")}
-                        className="w-8 h-8"
-                        style={{ tintColor: isEditingContact ? "#cca329" : "#083e8c" }}
-                      />
-                    </TouchableOpacity>
-                  </View>
-                  
-                  <UDVInput
-                    label="Correo"
-                    value={form.correo}
-                    onChangeText={(text) => setForm({ ...form, correo: text })}
-                    editable={isEditingContact}
-                  />
-                  <UDVInput
-                    label="Teléfono"
-                    value={form.telefono}
-                    onChangeText={(text) =>
-                      setForm({ ...form, telefono: text })
-                    }
-                    editable={isEditingContact}
-                  />
-                  <UDVInput
-                    label="Celular"
-                    value={form.celular}
-                    onChangeText={(text) => setForm({ ...form, celular: text })}
-                    editable={isEditingContact}
-                  />
-                  <UDVInput
-                    label="Dirección"
-                    value={form.direccion}
-                    onChangeText={(text) =>
-                      setForm({ ...form, direccion: text })
-                    }
-                    editable={isEditingContact}
-                    multiline
-                    numberOfLines={3}
-                  />
-
-                  {isEditingContact && (
-                    <View className="mt-4">
-                      <UDVButton
-                        label="Guardar Contacto"
-                        variant="primary"
-                        onPress={() => handleUpdate('contact')}
-                      />
-                    </View>
-                  )}
-                </UDVCard>
-
-                <UDVCard className="mt-6">
-                  <View className="flex-row justify-between items-center mb-6">
-                    <UDVHeading className="mb-0">Títulos Académicos</UDVHeading>
-                    <TouchableOpacity
-                      onPress={() => setAddTitleModalVisible(true)}
-                    >
-                      <Image
-                        source={require("@/assets/icons/agregar.png")}
-                        className="w-8 h-8"
-                        style={{ tintColor: "#083e8c" }}
-                      />
-                    </TouchableOpacity>
-                  </View>
-
-                  {(investigador.titulos || []).length === 0 ? (
-                    <Text className="text-slate-400 italic">
-                      No hay títulos registrados.
-                    </Text>
-                  ) : (
-                    investigador.titulos.map((t, index) => (
-                      <View
-                        key={index}
-                        className="mb-4 p-3 bg-slate-50 rounded-lg border border-slate-100"
-                      >
-                        <Text className="font-bold text-udvblue">
-                          {t.nivelAcademico}
-                        </Text>
-                        <Text className="text-slate-700">{t.nombreTitulo}</Text>
-                      </View>
-                    ))
-                  )}
-                </UDVCard>
-                <View className="h-20" />
-              </>
-            )}
-          </ScrollView>
-        </KeyboardAvoidingView>
+                  ))
+                )}
+              </UDVCard>
+              <View className="h-20" />
+            </>
+          )}
+        </ScrollView>
       </UDVContainer>
 
       {/* Modales de Selección */}
@@ -524,8 +480,6 @@ const SearchInvestigador = () => {
               </Text>
               <TouchableOpacity
                 onPress={() => {
-                  // Truco para evitar conflictos de modales en iOS:
-                  // Cerramos el actual y abrimos el selector.
                   setAddTitleModalVisible(false);
                   setTimeout(() => setNivelModalVisible(true), 100);
                 }}
@@ -576,7 +530,6 @@ const SearchInvestigador = () => {
         visible={nivelModalVisible}
         onClose={() => {
           setNivelModalVisible(false);
-          // Regresamos al modal de agregar título
           setTimeout(() => setAddTitleModalVisible(true), 100);
         }}
         title="Nivel Académico"

@@ -19,6 +19,14 @@ export const facultadService = {
   },
 
   /**
+   * Obtiene una facultad específica por su ID.
+   */
+  getFacultadById: async (id: number): Promise<Facultad> => {
+    const response = await api.get<Facultad>(`/facultades/${id}`);
+    return response.data;
+  },
+
+  /**
    * Recupera las carreras vinculadas a una facultad específica.
    */
   getCarrerasByFacultad: async (facultadId: number): Promise<Carrera[]> => {
@@ -31,6 +39,22 @@ export const facultadService = {
    */
   createCarrera: async (data: Carrera): Promise<Carrera> => {
     const response = await api.post<Carrera>('/carreras', data);
+    return response.data;
+  },
+
+  /**
+   * Actualiza los datos de una facultad existente.
+   */
+  updateFacultad: async (id: number, data: Facultad): Promise<Facultad> => {
+    const response = await api.put<Facultad>(`/facultades/${id}`, data);
+    return response.data;
+  },
+
+  /**
+   * Actualiza los datos de una carrera existente.
+   */
+  updateCarrera: async (id: number, data: Carrera): Promise<Carrera> => {
+    const response = await api.put<Carrera>(`/carreras/${id}`, data);
     return response.data;
   },
 };

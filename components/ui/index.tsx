@@ -8,6 +8,8 @@ import {
   TouchableOpacityProps,
   View,
   ViewProps,
+  KeyboardAvoidingView,
+  Platform,
 } from "react-native";
 import { styled } from "nativewind";
 import { SafeAreaView as RNSafeAreaView, NativeSafeAreaViewProps } from "react-native-safe-area-context";
@@ -87,6 +89,79 @@ export const UDVInput: React.FC<UDVInputProps> = ({
   );
 };
 
+export const UDVDateInput: React.FC<UDVInputProps> = ({ value = "", onChangeText, ...props }) => {
+  const [internalError, setInternalError] = React.useState("");
+
+  const formatDatePicker = (text: string, prevValue: string) => {
+    if (text.length < prevValue.length) {
+      if (prevValue.endsWith("/")) return text.slice(0, -1);
+      return text;
+    }
+    const cleaned = text.replace(/\D/g, "");
+    let formatted = "";
+    if (cleaned.length > 0) {
+      formatted = cleaned.slice(0, 2);
+      if (cleaned.length > 2) {
+        formatted += "/" + cleaned.slice(2, 4);
+        if (cleaned.length > 4) formatted += "/" + cleaned.slice(4, 8);
+      } else if (cleaned.length === 2) formatted += "/";
+    }
+
+    let errorMsg = "";
+    if (cleaned.length >= 2) {
+      const day = parseInt(cleaned.slice(0, 2));
+      if (day > 31 || day === 0) errorMsg = "Día inválido (01-31)";
+    }
+    if (cleaned.length >= 4) {
+      const month = parseInt(cleaned.slice(2, 4));
+      if (month > 12 || month === 0) errorMsg = "Mes inválido (01-12)";
+      else {
+        const day = parseInt(cleaned.slice(0, 2));
+        const daysInMonth = new Date(2000, month, 0).getDate();
+        if (day > daysInMonth) errorMsg = `Este mes solo tiene ${daysInMonth} días`;
+      }
+    }
+    setInternalError(errorMsg);
+    return formatted.slice(0, 10);
+  };
+
+  return (
+    <UDVInput
+      {...props}
+      value={value}
+      onChangeText={(text) => onChangeText?.(formatDatePicker(text, value))}
+      error={internalError || props.error}
+      keyboardType="numeric"
+      maxLength={10}
+    />
+  );
+};
+
+export const UDVCuiInput: React.FC<UDVInputProps> = ({ value = "", onChangeText, ...props }) => {
+  const [internalError, setInternalError] = React.useState("");
+
+  const handleCuiChange = (text: string) => {
+    const cleaned = text.replace(/\D/g, "").slice(0, 13);
+    if (cleaned.length > 0 && cleaned.length < 13) {
+      setInternalError("Debe tener 13 dígitos");
+    } else {
+      setInternalError("");
+    }
+    onChangeText?.(cleaned);
+  };
+
+  return (
+    <UDVInput
+      {...props}
+      value={value}
+      onChangeText={handleCuiChange}
+      error={internalError || props.error}
+      keyboardType="numeric"
+      maxLength={13}
+    />
+  );
+};
+
 export const UDVCard: React.FC<ViewProps> = ({
   children,
   className = "",
@@ -117,14 +192,36 @@ export const UDVHeading: React.FC<TextProps> = ({
   );
 };
 
-export const UDVContainer: React.FC<NativeSafeAreaViewProps> = ({
+interface UDVContainerProps extends NativeSafeAreaViewProps {
+  keyboardAvoiding?: boolean;
+}
+
+export const UDVContainer: React.FC<UDVContainerProps> = ({
   children,
   className = "",
+  keyboardAvoiding = false,
   ...props
 }) => {
-  return (
-    <StyledSafeAreaView className={`flex-1 bg-white p-2 ${className}`} {...props}>
+  const content = (
+    <StyledSafeAreaView
+      className={`flex-1 bg-white p-2 ${className}`}
+      {...props}
+    >
       {children}
     </StyledSafeAreaView>
   );
+
+  if (keyboardAvoiding) {
+    return (
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        style={{ flex: 1 }}
+        keyboardVerticalOffset={Platform.OS === "ios" ? 100 : 0}
+      >
+        {content}
+      </KeyboardAvoidingView>
+    );
+  }
+
+  return content;
 };

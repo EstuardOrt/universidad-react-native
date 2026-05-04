@@ -4,6 +4,8 @@ import {
   UDVContainer,
   UDVHeading,
   UDVInput,
+  UDVDateInput,
+  UDVCuiInput,
 } from "@/components/ui";
 import { GUATEMALA_DATA } from "@/constants/guatemala";
 import { NIVELES_ACADEMICOS } from "@/constants/titulos";
@@ -16,9 +18,7 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
-  KeyboardAvoidingView,
   Modal,
-  Platform,
   ScrollView,
   Text,
   TouchableOpacity,
@@ -74,7 +74,6 @@ const RegisterInvestigador = () => {
   const [loading, setLoading] = useState(false);
   const [facultades, setFacultades] = useState<Facultad[]>([]);
   const [loadingFacultades, setLoadingFacultades] = useState(true);
-  const [dateError, setDateError] = useState("");
 
   // Modales
   const [facultadModalVisible, setFacultadModalVisible] = useState(false);
@@ -116,40 +115,6 @@ const RegisterInvestigador = () => {
     loadFacultades();
   }, []);
 
-  const formatDatePicker = (text: string) => {
-    if (text.length < form.fechaNacimiento.length) {
-      if (form.fechaNacimiento.endsWith("/")) return text.slice(0, -1);
-      return text;
-    }
-    const cleaned = text.replace(/\D/g, "");
-    let formatted = "";
-    if (cleaned.length > 0) {
-      formatted = cleaned.slice(0, 2);
-      if (cleaned.length > 2) {
-        formatted += "/" + cleaned.slice(2, 4);
-        if (cleaned.length > 4) formatted += "/" + cleaned.slice(4, 8);
-      } else if (cleaned.length === 2) formatted += "/";
-    }
-
-    if (cleaned.length >= 2) {
-      const day = parseInt(cleaned.slice(0, 2));
-      if (day > 31 || day === 0) setDateError("Día inválido (01-31)");
-      else setDateError("");
-    }
-    if (cleaned.length >= 4) {
-      const month = parseInt(cleaned.slice(2, 4));
-      if (month > 12 || month === 0) setDateError("Mes inválido (01-12)");
-      else {
-        const day = parseInt(cleaned.slice(0, 2));
-        const daysInMonth = new Date(2000, month, 0).getDate();
-        if (day > daysInMonth)
-          setDateError(`Este mes solo tiene ${daysInMonth} días`);
-        else setDateError("");
-      }
-    }
-    return formatted.slice(0, 10);
-  };
-
   const convertToApiDate = (dateStr: string) => {
     if (!dateStr || dateStr.length !== 10) return "";
     const [day, month, year] = dateStr.split("/");
@@ -178,6 +143,10 @@ const RegisterInvestigador = () => {
       !form.fechaNacimiento
     ) {
       Alert.alert("Error", "Por favor completa los campos obligatorios (*).");
+      return;
+    }
+    if (form.cui.length !== 13) {
+      Alert.alert("Error", "El CUI debe tener 13 dígitos.");
       return;
     }
     if (!isValidDate(form.fechaNacimiento)) {
@@ -231,226 +200,217 @@ const RegisterInvestigador = () => {
           headerTintColor: "#083e8c",
         }}
       />
-      <UDVContainer edges={["bottom", "left", "right"]}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
-          style={{ flex: 1 }}
-          keyboardVerticalOffset={100}
-        >
-          <ScrollView showsVerticalScrollIndicator={false}>
-            <UDVCard>
-              <UDVHeading className="mb-6">Datos Personales</UDVHeading>
-              <UDVInput
-                label="Nombres *"
-                placeholder="Ej. Pedro"
-                value={form.nombres}
-                onChangeText={(text) => setForm({ ...form, nombres: text })}
-                editable={!loading}
-              />
-              <UDVInput
-                label="Apellidos *"
-                placeholder="Ej. Paredes"
-                value={form.apellidos}
-                onChangeText={(text) => setForm({ ...form, apellidos: text })}
-                editable={!loading}
-              />
-              <UDVInput
-                label="CUI (DPI) *"
-                placeholder="Ej. 1000200030101"
-                keyboardType="numeric"
-                value={form.cui}
-                onChangeText={(text) => setForm({ ...form, cui: text })}
-                editable={!loading}
-              />
+      <UDVContainer keyboardAvoiding edges={["bottom", "left", "right"]}>
+        <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+          <UDVCard>
+            <UDVHeading className="mb-6">Datos Personales</UDVHeading>
+            <UDVInput
+              label="Nombres *"
+              placeholder="Ej. Pedro"
+              value={form.nombres}
+              onChangeText={(text) => setForm({ ...form, nombres: text })}
+              editable={!loading}
+            />
+            <UDVInput
+              label="Apellidos *"
+              placeholder="Ej. Paredes"
+              value={form.apellidos}
+              onChangeText={(text) => setForm({ ...form, apellidos: text })}
+              editable={!loading}
+            />
+            <UDVCuiInput
+              label="CUI (DPI) *"
+              placeholder="Ej. 1000200030101"
+              value={form.cui}
+              onChangeText={(text) => setForm({ ...form, cui: text })}
+              editable={!loading}
+            />
 
-              <UDVInput
-                label="Fecha de Nacimiento (DD/MM/AAAA) *"
-                placeholder="Ej. 15/05/1990"
-                keyboardType="numeric"
-                value={form.fechaNacimiento}
-                onChangeText={(text) =>
-                  setForm({ ...form, fechaNacimiento: formatDatePicker(text) })
-                }
-                error={dateError}
-                editable={!loading}
-              />
+            <UDVDateInput
+              label="Fecha de Nacimiento (DD/MM/AAAA) *"
+              placeholder="Ej. 15/05/1990"
+              value={form.fechaNacimiento}
+              onChangeText={(text) =>
+                setForm({ ...form, fechaNacimiento: text })
+              }
+              editable={!loading}
+            />
 
-              <View className="mb-4 m-2">
-                <Text className="text-udvblue font-semibold mb-2">
-                  Departamento de Nacimiento
-                </Text>
-                <TouchableOpacity
-                  onPress={() => setDeptoModalVisible(true)}
-                  className="bg-white border border-slate-200 p-4 rounded-lg"
-                  disabled={loading}
-                >
-                  <Text
-                    className={
-                      form.departamentoNacimiento
-                        ? "text-lg text-slate-800"
-                        : "text-lg text-slate-400"
-                    }
-                  >
-                    {form.departamentoNacimiento ||
-                      "Selecciona departamento..."}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-
-              <View className="mb-4 m-2">
-                <Text className="text-udvblue font-semibold mb-2">
-                  Municipio de Nacimiento
-                </Text>
-                <TouchableOpacity
-                  onPress={() =>
+            <View className="mb-4 m-2">
+              <Text className="text-udvblue font-semibold mb-2">
+                Departamento de Nacimiento
+              </Text>
+              <TouchableOpacity
+                onPress={() => setDeptoModalVisible(true)}
+                className="bg-white border border-slate-200 p-4 rounded-lg"
+                disabled={loading}
+              >
+                <Text
+                  className={
                     form.departamentoNacimiento
-                      ? setMuniModalVisible(true)
-                      : Alert.alert(
-                          "Aviso",
-                          "Primero selecciona un departamento",
-                        )
+                      ? "text-lg text-slate-800"
+                      : "text-lg text-slate-400"
                   }
-                  className="bg-white border border-slate-200 p-4 rounded-lg"
-                  disabled={loading}
                 >
-                  <Text
-                    className={
-                      form.municipioNacimiento
-                        ? "text-lg text-slate-800"
-                        : "text-lg text-slate-400"
-                    }
-                  >
-                    {form.municipioNacimiento || "Selecciona municipio..."}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-
-              <View className="mb-4 m-2">
-                <Text className="text-udvblue font-semibold mb-2">
-                  Facultad de Adscripción *
+                  {form.departamentoNacimiento ||
+                    "Selecciona departamento..."}
                 </Text>
-                <TouchableOpacity
-                  onPress={() => setFacultadModalVisible(true)}
-                  className="bg-white border border-slate-200 p-4 rounded-lg"
-                  disabled={loading}
-                >
-                  <Text
-                    className={
-                      form.facultadId
-                        ? "text-lg text-slate-800"
-                        : "text-lg text-slate-400"
-                    }
-                  >
-                    {getFacultadNombre()}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-
-              <UDVInput
-                label="Área Científica"
-                placeholder="Ej. Blockchain"
-                value={form.areaCientifica}
-                onChangeText={(text) =>
-                  setForm({ ...form, areaCientifica: text })
-                }
-                editable={!loading}
-              />
-            </UDVCard>
-
-            <UDVCard className="mt-6">
-              <UDVHeading className="mb-6">Contacto y Dirección</UDVHeading>
-              <UDVInput
-                label="Correo Electrónico"
-                placeholder="ejemplo@investigacion.edu"
-                keyboardType="email-address"
-                autoCapitalize="none"
-                autoCorrect={false}
-                value={form.correo}
-                onChangeText={(text) => setForm({ ...form, correo: text })}
-                editable={!loading}
-              />
-              <UDVInput
-                label="Teléfono Fijo"
-                placeholder="Ej. 22223333"
-                keyboardType="phone-pad"
-                value={form.telefono}
-                onChangeText={(text) => setForm({ ...form, telefono: text })}
-                editable={!loading}
-              />
-              <UDVInput
-                label="Celular"
-                placeholder="Ej. 44445555"
-                keyboardType="phone-pad"
-                value={form.celular}
-                onChangeText={(text) => setForm({ ...form, celular: text })}
-                editable={!loading}
-              />
-              <UDVInput
-                label="Dirección"
-                placeholder="Ej. San José Pinula"
-                value={form.direccion}
-                onChangeText={(text) => setForm({ ...form, direccion: text })}
-                editable={!loading}
-                multiline
-                numberOfLines={3}
-              />
-            </UDVCard>
-
-            <UDVCard className="mt-6">
-              <UDVHeading className="mb-6">
-                Título Inicial (Opcional)
-              </UDVHeading>
-              <View className="mb-4 m-2">
-                <Text className="text-udvblue font-semibold mb-2">
-                  Nivel Académico
-                </Text>
-                <TouchableOpacity
-                  onPress={() => setNivelModalVisible(true)}
-                  className="bg-white border border-slate-200 p-4 rounded-lg"
-                  disabled={loading}
-                >
-                  <Text
-                    className={
-                      titulo.nivelAcademico
-                        ? "text-lg text-slate-800"
-                        : "text-lg text-slate-400"
-                    }
-                  >
-                    {titulo.nivelAcademico || "Selecciona un nivel..."}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-              <UDVInput
-                label="Nombre del Título"
-                placeholder="Ej. Ingeniero en Sistemas"
-                value={titulo.nombreTitulo}
-                onChangeText={(text) =>
-                  setTitulo({ ...titulo, nombreTitulo: text })
-                }
-                editable={!loading}
-              />
-            </UDVCard>
-
-            <View className="mt-8 gap-4 pb-20 px-2">
-              {loading ? (
-                <ActivityIndicator size="large" color="#083e8c" />
-              ) : (
-                <>
-                  <UDVButton
-                    label="Registrar Investigador"
-                    variant="primary"
-                    onPress={handleRegister}
-                  />
-                  <UDVButton
-                    label="Cancelar"
-                    variant="outline"
-                    onPress={() => router.back()}
-                  />
-                </>
-              )}
+              </TouchableOpacity>
             </View>
-          </ScrollView>
-        </KeyboardAvoidingView>
+
+            <View className="mb-4 m-2">
+              <Text className="text-udvblue font-semibold mb-2">
+                Municipio de Nacimiento
+              </Text>
+              <TouchableOpacity
+                onPress={() =>
+                  form.departamentoNacimiento
+                    ? setMuniModalVisible(true)
+                    : Alert.alert(
+                        "Aviso",
+                        "Primero selecciona un departamento",
+                      )
+                }
+                className="bg-white border border-slate-200 p-4 rounded-lg"
+                disabled={loading}
+              >
+                <Text
+                  className={
+                    form.municipioNacimiento
+                      ? "text-lg text-slate-800"
+                      : "text-lg text-slate-400"
+                  }
+                >
+                  {form.municipioNacimiento || "Selecciona municipio..."}
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            <View className="mb-4 m-2">
+              <Text className="text-udvblue font-semibold mb-2">
+                Facultad de Adscripción *
+              </Text>
+              <TouchableOpacity
+                onPress={() => setFacultadModalVisible(true)}
+                className="bg-white border border-slate-200 p-4 rounded-lg"
+                disabled={loading}
+              >
+                <Text
+                  className={
+                    form.facultadId
+                      ? "text-lg text-slate-800"
+                      : "text-lg text-slate-400"
+                  }
+                >
+                  {getFacultadNombre()}
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            <UDVInput
+              label="Área Científica"
+              placeholder="Ej. Blockchain"
+              value={form.areaCientifica}
+              onChangeText={(text) =>
+                setForm({ ...form, areaCientifica: text })
+              }
+              editable={!loading}
+            />
+          </UDVCard>
+
+          <UDVCard className="mt-6">
+            <UDVHeading className="mb-6">Contacto y Dirección</UDVHeading>
+            <UDVInput
+              label="Correo Electrónico"
+              placeholder="ejemplo@investigacion.edu"
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+              value={form.correo}
+              onChangeText={(text) => setForm({ ...form, correo: text })}
+              editable={!loading}
+            />
+            <UDVInput
+              label="Teléfono Fijo"
+              placeholder="Ej. 22223333"
+              keyboardType="phone-pad"
+              value={form.telefono}
+              onChangeText={(text) => setForm({ ...form, telefono: text })}
+              editable={!loading}
+            />
+            <UDVInput
+              label="Celular"
+              placeholder="Ej. 44445555"
+              keyboardType="phone-pad"
+              value={form.celular}
+              onChangeText={(text) => setForm({ ...form, celular: text })}
+              editable={!loading}
+            />
+            <UDVInput
+              label="Dirección"
+              placeholder="Ej. San José Pinula"
+              value={form.direccion}
+              onChangeText={(text) => setForm({ ...form, direccion: text })}
+              editable={!loading}
+              multiline
+              numberOfLines={3}
+            />
+          </UDVCard>
+
+          <UDVCard className="mt-6">
+            <UDVHeading className="mb-6">
+              Título Inicial (Opcional)
+            </UDVHeading>
+            <View className="mb-4 m-2">
+              <Text className="text-udvblue font-semibold mb-2">
+                Nivel Académico
+              </Text>
+              <TouchableOpacity
+                onPress={() => setNivelModalVisible(true)}
+                className="bg-white border border-slate-200 p-4 rounded-lg"
+                disabled={loading}
+              >
+                <Text
+                  className={
+                    titulo.nivelAcademico
+                      ? "text-lg text-slate-800"
+                      : "text-lg text-slate-400"
+                  }
+                >
+                  {titulo.nivelAcademico || "Selecciona un nivel..."}
+                </Text>
+              </TouchableOpacity>
+            </View>
+            <UDVInput
+              label="Nombre del Título"
+              placeholder="Ej. Ingeniero en Sistemas"
+              value={titulo.nombreTitulo}
+              onChangeText={(text) =>
+                setTitulo({ ...titulo, nombreTitulo: text })
+              }
+              editable={!loading}
+            />
+          </UDVCard>
+
+          <View className="mt-8 gap-4 pb-20 px-2">
+            {loading ? (
+              <ActivityIndicator size="large" color="#083e8c" />
+            ) : (
+              <>
+                <UDVButton
+                  label="Registrar Investigador"
+                  variant="primary"
+                  onPress={handleRegister}
+                />
+                <UDVButton
+                  label="Cancelar"
+                  variant="outline"
+                  onPress={() => router.back()}
+                />
+              </>
+            )}
+          </View>
+        </ScrollView>
       </UDVContainer>
 
       <SelectionModal

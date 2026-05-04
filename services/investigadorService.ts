@@ -25,4 +25,12 @@ export const investigadorService = {
     const response = await api.post<Titulo>(`/investigadores/cui/${cui}/titulos`, titulo);
     return response.data;
   },
+
+  /**
+   * Actualiza los datos de un investigador existente.
+   */
+  updateInvestigador: async (id: number, data: Investigador): Promise<Investigador> => {
+    const response = await api.put<Investigador>(`/investigadores/${id}`, data);
+    return response.data;
+  },
 };

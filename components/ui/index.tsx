@@ -52,23 +52,37 @@ export const UDVButton: React.FC<UDVButtonProps> = ({
 
 interface UDVInputProps extends TextInputProps {
   label?: string;
+  error?: string;
 }
 
 export const UDVInput: React.FC<UDVInputProps> = ({
   label,
+  error,
   className = "",
+  multiline = false,
+  numberOfLines = 1,
+  editable = true,
   ...props
 }) => {
   return (
-    <View className={`mb-4 m-2 ${className}`}>
+    <View className={`mb-4 m-2 ${className} ${!editable ? "opacity-50" : ""}`}>
       {label && (
         <Text className="text-udvblue font-semibold mb-2">{label}</Text>
       )}
       <TextInput
-        className="bg-white border border-slate-200 p-4 rounded-lg text-lg text-slate-800 focus:border-udvgold"
+        editable={editable}
+        className={`bg-white border p-4 rounded-lg text-lg text-slate-800 focus:border-udvgold ${
+          error ? "border-red-500" : "border-slate-200"
+        } ${multiline ? "h-32 text-top" : ""} ${!editable ? "bg-slate-50" : ""}`}
         placeholderTextColor="#94a3b8"
+        multiline={multiline}
+        numberOfLines={numberOfLines}
+        textAlignVertical={multiline ? "top" : "center"}
         {...props}
       />
+      {error && (
+        <Text className="text-red-500 text-sm mt-1 ml-1 font-medium">{error}</Text>
+      )}
     </View>
   );
 };

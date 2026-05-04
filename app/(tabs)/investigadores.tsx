@@ -1,16 +1,45 @@
-import { Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useRouter } from "expo-router";
+import { View, Text } from "react-native";
+import { UDVButton, UDVCard, UDVContainer, UDVHeading } from "@/components/ui";
 
-// Cambia "Investigadores" por el nombre de tu archivo/pantalla (ej. Subscriptions)
 const Investigadores = () => {
+  const router = useRouter();
+
   return (
-    <SafeAreaView className="flex-1 bg-background p-5">
-      <View className="justify-center items-center">
-        <Text className="text-2xl font-bold text-primary">
-          Pantalla Investigadores
+    <UDVContainer>
+      <View className="mt-8 mb-6">
+        <UDVHeading>Gestión de Investigadores</UDVHeading>
+        <Text className="text-slate-500 text-lg mt-2">
+          Administración del personal científico y acreditaciones académicas.
         </Text>
       </View>
-    </SafeAreaView>
+
+      <View className="gap-6">
+        <UDVCard>
+          <Text className="text-udvblue font-bold text-xl mb-2">Búsqueda</Text>
+          <Text className="text-slate-600 mb-4">
+            Localiza información detallada de investigadores mediante su Código Único de Identificación (CUI).
+          </Text>
+          <UDVButton 
+            label="Buscar por CUI" 
+            variant="primary" 
+            onPress={() => router.push("/investigadores/search")}
+          />
+        </UDVCard>
+
+        <UDVCard>
+          <Text className="text-udvblue font-bold text-xl mb-2">Registro</Text>
+          <Text className="text-slate-600 mb-4">
+            Crea nuevos perfiles profesionales e incorpora sus títulos académicos iniciales.
+          </Text>
+          <UDVButton 
+            label="Registrar Investigador" 
+            variant="secondary" 
+            onPress={() => router.push("/investigadores/register")}
+          />
+        </UDVCard>
+      </View>
+    </UDVContainer>
   );
 };
 

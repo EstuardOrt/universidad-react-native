@@ -1,33 +1,33 @@
-import { 
-  UDVButton, 
-  UDVCard, 
-  UDVContainer, 
-  UDVHeading, 
-  UDVInput 
+import {
+  UDVButton,
+  UDVCard,
+  UDVContainer,
+  UDVHeading,
+  UDVInput,
 } from "@/components/ui";
-import { Stack, useLocalSearchParams, useRouter } from "expo-router";
-import { useState, useEffect } from "react";
-import { 
-  FlatList, 
-  Text, 
-  View, 
-  ActivityIndicator, 
-  RefreshControl, 
-  TouchableOpacity, 
-  Image, 
-  Alert
-} from "react-native";
 import { facultadService } from "@/services/facultadService";
 import { Carrera, Facultad } from "@/types/api";
+import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { useEffect, useState } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  Image,
+  RefreshControl,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 
 const CarrerasByFacultad = () => {
   const { id } = useLocalSearchParams();
   const router = useRouter();
-  
+
   const [facultad, setFacultad] = useState<Facultad | null>(null);
   const [formFacultad, setFormFacultad] = useState<Facultad | null>(null);
   const [isEditingFacultad, setIsEditingFacultad] = useState(false);
-  
+
   const [carreras, setCarreras] = useState<Carrera[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -41,7 +41,7 @@ const CarrerasByFacultad = () => {
     try {
       const [facultadData, carrerasData] = await Promise.all([
         facultadService.getFacultadById(Number(id)),
-        facultadService.getCarrerasByFacultad(Number(id))
+        facultadService.getCarrerasByFacultad(Number(id)),
       ]);
       setFacultad(facultadData);
       setFormFacultad(facultadData);
@@ -67,7 +67,11 @@ const CarrerasByFacultad = () => {
   const handleUpdateFacultad = async () => {
     if (!formFacultad || !facultad?.id) return;
 
-    if (!formFacultad.nombre || !formFacultad.siglas || !formFacultad.nombreDecano) {
+    if (
+      !formFacultad.nombre ||
+      !formFacultad.siglas ||
+      !formFacultad.nombreDecano
+    ) {
       Alert.alert("Error", "Por favor completa los campos obligatorios.");
       return;
     }
@@ -118,7 +122,7 @@ const CarrerasByFacultad = () => {
         options={{
           headerShown: true,
           title: facultad?.siglas || "Carreras",
-          headerBackTitleVisible: false,
+          headerBackButtonDisplayMode: "minimal",
           headerTintColor: "#083e8c",
         }}
       />
@@ -137,49 +141,69 @@ const CarrerasByFacultad = () => {
               <View>
                 <UDVCard className="mb-6">
                   <View className="flex-row justify-between items-center mb-6">
-                    <UDVHeading className="mb-0 flex-1">Datos de la Facultad</UDVHeading>
-                    <TouchableOpacity onPress={() => setIsEditingFacultad(!isEditingFacultad)} disabled={updating}>
-                      <Image 
-                        source={require("@/assets/icons/editar.png")} 
+                    <UDVHeading className="mb-0 flex-1">
+                      Datos de la Facultad
+                    </UDVHeading>
+                    <TouchableOpacity
+                      onPress={() => setIsEditingFacultad(!isEditingFacultad)}
+                      disabled={updating}
+                    >
+                      <Image
+                        source={require("@/assets/icons/editar.png")}
                         className="w-8 h-8"
-                        style={{ tintColor: isEditingFacultad ? "#cca329" : "#083e8c" }}
+                        style={{
+                          tintColor: isEditingFacultad ? "#cca329" : "#083e8c",
+                        }}
                       />
                     </TouchableOpacity>
                   </View>
 
                   {formFacultad && (
                     <>
-                      <UDVInput 
-                        label="Nombre de la Facultad *" 
-                        value={formFacultad.nombre} 
-                        onChangeText={(text) => setFormFacultad({ ...formFacultad, nombre: text })}
+                      <UDVInput
+                        label="Nombre de la Facultad *"
+                        value={formFacultad.nombre}
+                        onChangeText={(text) =>
+                          setFormFacultad({ ...formFacultad, nombre: text })
+                        }
                         editable={isEditingFacultad}
                       />
-                      <UDVInput 
-                        label="Siglas *" 
-                        value={formFacultad.siglas} 
-                        onChangeText={(text) => setFormFacultad({ ...formFacultad, siglas: text })}
+                      <UDVInput
+                        label="Siglas *"
+                        value={formFacultad.siglas}
+                        onChangeText={(text) =>
+                          setFormFacultad({ ...formFacultad, siglas: text })
+                        }
                         editable={isEditingFacultad}
                       />
-                      <UDVInput 
-                        label="Nombre del Decano *" 
-                        value={formFacultad.nombreDecano} 
-                        onChangeText={(text) => setFormFacultad({ ...formFacultad, nombreDecano: text })}
+                      <UDVInput
+                        label="Nombre del Decano *"
+                        value={formFacultad.nombreDecano}
+                        onChangeText={(text) =>
+                          setFormFacultad({
+                            ...formFacultad,
+                            nombreDecano: text,
+                          })
+                        }
                         editable={isEditingFacultad}
                       />
-                      <UDVInput 
-                        label="Teléfono" 
-                        value={formFacultad.telefono} 
+                      <UDVInput
+                        label="Teléfono"
+                        value={formFacultad.telefono}
                         keyboardType="phone-pad"
-                        onChangeText={(text) => setFormFacultad({ ...formFacultad, telefono: text })}
+                        onChangeText={(text) =>
+                          setFormFacultad({ ...formFacultad, telefono: text })
+                        }
                         editable={isEditingFacultad}
                       />
-                      <UDVInput 
-                        label="Correo Electrónico" 
-                        value={formFacultad.correo} 
+                      <UDVInput
+                        label="Correo Electrónico"
+                        value={formFacultad.correo}
                         keyboardType="email-address"
                         autoCapitalize="none"
-                        onChangeText={(text) => setFormFacultad({ ...formFacultad, correo: text })}
+                        onChangeText={(text) =>
+                          setFormFacultad({ ...formFacultad, correo: text })
+                        }
                         editable={isEditingFacultad}
                       />
 
@@ -188,7 +212,10 @@ const CarrerasByFacultad = () => {
                           {updating ? (
                             <ActivityIndicator color="#083e8c" />
                           ) : (
-                            <UDVButton label="Guardar Cambios" onPress={handleUpdateFacultad} />
+                            <UDVButton
+                              label="Guardar Cambios"
+                              onPress={handleUpdateFacultad}
+                            />
                           )}
                         </View>
                       )}
@@ -197,44 +224,55 @@ const CarrerasByFacultad = () => {
                 </UDVCard>
 
                 <View className="mb-4 ml-2">
-                  <UDVHeading className="text-2xl m-0">Programas Académicos</UDVHeading>
-                  <Text className="text-slate-500 mt-1 text-lg ml-2">Carreras registradas en esta facultad</Text>
+                  <UDVHeading className="text-2xl m-0">
+                    Programas Académicos
+                  </UDVHeading>
+                  <Text className="text-slate-500 mt-1 text-lg ml-2">
+                    Carreras registradas en esta facultad
+                  </Text>
                 </View>
               </View>
             }
             renderItem={({ item }) => {
               const isEditing = editingCarreraId === item.id;
-              
+
               return (
                 <UDVCard className="mb-4">
                   <View className="flex-row justify-between items-start mb-2">
                     <View className="flex-1 mr-4">
                       {isEditing && formCarrera ? (
                         <>
-                          <UDVInput 
+                          <UDVInput
                             label="Nombre de la Carrera"
                             value={formCarrera.nombre}
-                            onChangeText={(text) => setFormCarrera({ ...formCarrera, nombre: text })}
+                            onChangeText={(text) =>
+                              setFormCarrera({ ...formCarrera, nombre: text })
+                            }
                           />
-                          <UDVInput 
+                          <UDVInput
                             label="Duración (años)"
                             value={formCarrera.duracionAnios.toString()}
                             keyboardType="numeric"
-                            onChangeText={(text) => setFormCarrera({ ...formCarrera, duracionAnios: Number(text) })}
+                            onChangeText={(text) =>
+                              setFormCarrera({
+                                ...formCarrera,
+                                duracionAnios: Number(text),
+                              })
+                            }
                           />
                           <View className="flex-row gap-2 mt-2">
                             <View className="flex-1">
-                              <UDVButton 
-                                label="Guardar" 
-                                variant="primary" 
+                              <UDVButton
+                                label="Guardar"
+                                variant="primary"
                                 onPress={handleUpdateCarrera}
                                 disabled={updating}
                               />
                             </View>
                             <View className="flex-1">
-                              <UDVButton 
-                                label="Cancelar" 
-                                variant="outline" 
+                              <UDVButton
+                                label="Cancelar"
+                                variant="outline"
                                 onPress={() => setEditingCarreraId(null)}
                                 disabled={updating}
                               />
@@ -243,16 +281,23 @@ const CarrerasByFacultad = () => {
                         </>
                       ) : (
                         <>
-                          <Text className="text-udvblue font-bold text-lg">{item.nombre}</Text>
-                          <Text className="text-slate-600">Duración: {item.duracionAnios} años</Text>
+                          <Text className="text-udvblue font-bold text-lg">
+                            {item.nombre}
+                          </Text>
+                          <Text className="text-slate-600">
+                            Duración: {item.duracionAnios} años
+                          </Text>
                         </>
                       )}
                     </View>
-                    
+
                     {!isEditing && (
-                      <TouchableOpacity onPress={() => handleEditCarrera(item)} disabled={updating}>
-                        <Image 
-                          source={require("@/assets/icons/editar.png")} 
+                      <TouchableOpacity
+                        onPress={() => handleEditCarrera(item)}
+                        disabled={updating}
+                      >
+                        <Image
+                          source={require("@/assets/icons/editar.png")}
                           className="w-6 h-6"
                           style={{ tintColor: "#083e8c" }}
                         />
@@ -263,11 +308,17 @@ const CarrerasByFacultad = () => {
               );
             }}
             ListEmptyComponent={
-              <Text className="text-center text-slate-400 mt-10">No hay carreras registradas.</Text>
+              <Text className="text-center text-slate-400 mt-10">
+                No hay carreras registradas.
+              </Text>
             }
             contentContainerStyle={{ paddingBottom: 20 }}
             refreshControl={
-              <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#083e8c"]} />
+              <RefreshControl
+                refreshing={refreshing}
+                onRefresh={onRefresh}
+                colors={["#083e8c"]}
+              />
             }
             ListFooterComponent={
               <View className="mt-4 pb-10">

@@ -1,8 +1,14 @@
-import { UDVButton, UDVCard, UDVContainer, UDVHeading, UDVInput } from "@/components/ui";
+import {
+  UDVButton,
+  UDVCard,
+  UDVContainer,
+  UDVHeading,
+  UDVInput,
+} from "@/components/ui";
+import { facultadService } from "@/services/facultadService";
 import { Stack, useRouter } from "expo-router";
 import { useState } from "react";
-import { Alert, ScrollView, View, ActivityIndicator } from "react-native";
-import { facultadService } from "@/services/facultadService";
+import { ActivityIndicator, Alert, ScrollView, View } from "react-native";
 
 const RegisterFacultad = () => {
   const router = useRouter();
@@ -28,7 +34,8 @@ const RegisterFacultad = () => {
       router.back();
     } catch (error: any) {
       console.error("Error al registrar facultad:", error);
-      const msg = error.response?.data?.message || "No se pudo conectar con el servidor.";
+      const msg =
+        error.response?.data?.message || "No se pudo conectar con el servidor.";
       Alert.alert("Error", msg);
     } finally {
       setLoading(false);
@@ -41,12 +48,15 @@ const RegisterFacultad = () => {
         options={{
           headerShown: true,
           title: "Registrar Facultad",
-          headerBackTitleVisible: false,
+          headerBackButtonDisplayMode: "minimal",
           headerTintColor: "#083e8c",
         }}
       />
       <UDVContainer keyboardAvoiding edges={["bottom", "left", "right"]}>
-        <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
           <UDVCard>
             <UDVHeading className="mb-6">Nueva Facultad</UDVHeading>
 

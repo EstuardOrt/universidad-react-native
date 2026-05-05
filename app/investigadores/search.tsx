@@ -2,10 +2,10 @@ import {
   UDVButton,
   UDVCard,
   UDVContainer,
+  UDVCuiInput,
+  UDVDateInput,
   UDVHeading,
   UDVInput,
-  UDVDateInput,
-  UDVCuiInput,
 } from "@/components/ui";
 import { GUATEMALA_DATA } from "@/constants/guatemala";
 import { NIVELES_ACADEMICOS } from "@/constants/titulos";
@@ -19,6 +19,7 @@ import {
   Alert,
   FlatList,
   Image,
+  Keyboard,
   Modal,
   ScrollView,
   Text,
@@ -129,7 +130,7 @@ const SearchInvestigador = () => {
     }
   };
 
-  const handleUpdate = async (section: 'personal' | 'contact') => {
+  const handleUpdate = async (section: "personal" | "contact") => {
     if (!form || !investigador?.id) return;
 
     if (!form.nombres || !form.apellidos || !form.fechaNacimiento) {
@@ -151,13 +152,17 @@ const SearchInvestigador = () => {
 
       await investigadorService.updateInvestigador(investigador.id, payload);
       Alert.alert("Éxito", "Datos actualizados correctamente.");
-      
-      if (section === 'personal') setIsEditingPersonal(false);
-      if (section === 'contact') setIsEditingContact(false);
-      
+
+      if (section === "personal") setIsEditingPersonal(false);
+      if (section === "contact") setIsEditingContact(false);
+
       handleSearch(); // Recargar datos
     } catch (error: any) {
-      Alert.alert("Error", error.response?.data?.message || "No se pudo actualizar el investigador.");
+      Alert.alert(
+        "Error",
+        error.response?.data?.message ||
+          "No se pudo actualizar el investigador.",
+      );
     } finally {
       setLoading(false);
     }
@@ -201,7 +206,10 @@ const SearchInvestigador = () => {
         }}
       />
       <UDVContainer keyboardAvoiding edges={["bottom", "left", "right"]}>
-        <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
           <UDVCard className="mb-6">
             <UDVHeading className="mb-4">Búsqueda por CUI</UDVHeading>
             <View className="flex-row items-end">
@@ -213,12 +221,14 @@ const SearchInvestigador = () => {
                   className="m-0"
                 />
               </View>
-              <TouchableOpacity
-                onPress={handleSearch}
-                className="bg-udvblue p-4 rounded-lg ml-2 mb-4 h-[58px] justify-center"
-              >
-                <Text className="text-white font-bold">Buscar</Text>
-              </TouchableOpacity>
+              <View className="ml-2 mb-4 h-[58px] justify-center">
+                <UDVButton
+                  label="Buscar"
+                  variant="primary"
+                  onPress={handleSearch}
+                  className="h-full py-0 px-6"
+                />
+              </View>
             </View>
           </UDVCard>
 
@@ -230,12 +240,19 @@ const SearchInvestigador = () => {
             <>
               <UDVCard>
                 <View className="flex-row justify-between items-center mb-6">
-                  <UDVHeading className="mb-0 flex-1">Datos del Investigador</UDVHeading>
-                  <TouchableOpacity onPress={() => setIsEditingPersonal(!isEditingPersonal)} className="ml-4">
+                  <UDVHeading className="mb-0 flex-1">
+                    Datos del Investigador
+                  </UDVHeading>
+                  <TouchableOpacity
+                    onPress={() => setIsEditingPersonal(!isEditingPersonal)}
+                    className="ml-4"
+                  >
                     <Image
                       source={require("@/assets/icons/editar.png")}
                       className="w-8 h-8"
-                      style={{ tintColor: isEditingPersonal ? "#cca329" : "#083e8c" }}
+                      style={{
+                        tintColor: isEditingPersonal ? "#cca329" : "#083e8c",
+                      }}
                     />
                   </TouchableOpacity>
                 </View>
@@ -249,9 +266,7 @@ const SearchInvestigador = () => {
                 <UDVInput
                   label="Apellidos"
                   value={form.apellidos}
-                  onChangeText={(text) =>
-                    setForm({ ...form, apellidos: text })
-                  }
+                  onChangeText={(text) => setForm({ ...form, apellidos: text })}
                   editable={isEditingPersonal}
                 />
 
@@ -274,7 +289,9 @@ const SearchInvestigador = () => {
                     Departamento
                   </Text>
                   <TouchableOpacity
-                    onPress={() => setDeptoModalVisible(true)}
+                    onPress={() => {
+                      (Keyboard.dismiss(), setDeptoModalVisible(true));
+                    }}
                     className={`bg-white border border-slate-200 p-4 rounded-lg ${!isEditingPersonal ? "opacity-50 bg-slate-50" : ""}`}
                     disabled={!isEditingPersonal}
                   >
@@ -289,7 +306,9 @@ const SearchInvestigador = () => {
                     Municipio
                   </Text>
                   <TouchableOpacity
-                    onPress={() => setMuniModalVisible(true)}
+                    onPress={() => {
+                      (Keyboard.dismiss(), setMuniModalVisible(true));
+                    }}
                     className={`bg-white border border-slate-200 p-4 rounded-lg ${!isEditingPersonal ? "opacity-50 bg-slate-50" : ""}`}
                     disabled={!isEditingPersonal}
                   >
@@ -304,7 +323,10 @@ const SearchInvestigador = () => {
                     Facultad
                   </Text>
                   <TouchableOpacity
-                    onPress={() => setFacultadModalVisible(true)}
+                    onPress={() => {
+                      Keyboard.dismiss();
+                      setFacultadModalVisible(true);
+                    }}
                     className={`bg-white border border-slate-200 p-4 rounded-lg ${!isEditingPersonal ? "opacity-50 bg-slate-50" : ""}`}
                     disabled={!isEditingPersonal}
                   >
@@ -328,7 +350,7 @@ const SearchInvestigador = () => {
                     <UDVButton
                       label="Guardar Datos Personales"
                       variant="primary"
-                      onPress={() => handleUpdate('personal')}
+                      onPress={() => handleUpdate("personal")}
                     />
                   </View>
                 )}
@@ -337,15 +359,19 @@ const SearchInvestigador = () => {
               <UDVCard className="mt-6">
                 <View className="flex-row justify-between items-center mb-6">
                   <UDVHeading className="mb-0">Contacto</UDVHeading>
-                  <TouchableOpacity onPress={() => setIsEditingContact(!isEditingContact)}>
+                  <TouchableOpacity
+                    onPress={() => setIsEditingContact(!isEditingContact)}
+                  >
                     <Image
                       source={require("@/assets/icons/editar.png")}
                       className="w-8 h-8"
-                      style={{ tintColor: isEditingContact ? "#cca329" : "#083e8c" }}
+                      style={{
+                        tintColor: isEditingContact ? "#cca329" : "#083e8c",
+                      }}
                     />
                   </TouchableOpacity>
                 </View>
-                
+
                 <UDVInput
                   label="Correo"
                   value={form.correo}
@@ -355,9 +381,7 @@ const SearchInvestigador = () => {
                 <UDVInput
                   label="Teléfono"
                   value={form.telefono}
-                  onChangeText={(text) =>
-                    setForm({ ...form, telefono: text })
-                  }
+                  onChangeText={(text) => setForm({ ...form, telefono: text })}
                   editable={isEditingContact}
                 />
                 <UDVInput
@@ -369,9 +393,7 @@ const SearchInvestigador = () => {
                 <UDVInput
                   label="Dirección"
                   value={form.direccion}
-                  onChangeText={(text) =>
-                    setForm({ ...form, direccion: text })
-                  }
+                  onChangeText={(text) => setForm({ ...form, direccion: text })}
                   editable={isEditingContact}
                   multiline
                   numberOfLines={3}
@@ -382,7 +404,7 @@ const SearchInvestigador = () => {
                     <UDVButton
                       label="Guardar Contacto"
                       variant="primary"
-                      onPress={() => handleUpdate('contact')}
+                      onPress={() => handleUpdate("contact")}
                     />
                   </View>
                 )}
@@ -392,7 +414,10 @@ const SearchInvestigador = () => {
                 <View className="flex-row justify-between items-center mb-6">
                   <UDVHeading className="mb-0">Títulos Académicos</UDVHeading>
                   <TouchableOpacity
-                    onPress={() => setAddTitleModalVisible(true)}
+                    onPress={() => {
+                      Keyboard.dismiss();
+                      setAddTitleModalVisible(true);
+                    }}
                   >
                     <Image
                       source={require("@/assets/icons/agregar.png")}
@@ -480,6 +505,7 @@ const SearchInvestigador = () => {
               </Text>
               <TouchableOpacity
                 onPress={() => {
+                  Keyboard.dismiss();
                   setAddTitleModalVisible(false);
                   setTimeout(() => setNivelModalVisible(true), 100);
                 }}

@@ -19,6 +19,28 @@ export const investigadorService = {
   },
 
   /**
+   * Obtiene todos los investigadores.
+   */
+  getAllInvestigadores: async (): Promise<Investigador[]> => {
+    const response = await api.get<Investigador[]>('/investigadores');
+    return response.data || [];
+  },
+
+  /**
+   * Obtiene investigadores filtrados por facultad.
+   */
+  getInvestigadoresByFacultad: async (facultadId: number): Promise<Investigador[]> => {
+    const response = await api.get<Investigador[]>('/investigadores', { params: { facultadId } });
+    
+    // Filtro de seguridad en el cliente por si la API no implementa el filtrado por query param
+    const data = response.data || [];
+    if (Array.isArray(data)) {
+      return data.filter((inv) => Number(inv.facultadId) === facultadId);
+    }
+    return data;
+  },
+
+  /**
    * Registra nuevas acreditaciones académicas a un investigador existente.
    */
   addTitulo: async (cui: string, titulo: Titulo): Promise<Titulo> => {

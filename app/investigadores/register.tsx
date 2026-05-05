@@ -2,10 +2,10 @@ import {
   UDVButton,
   UDVCard,
   UDVContainer,
+  UDVCuiInput,
+  UDVDateInput,
   UDVHeading,
   UDVInput,
-  UDVDateInput,
-  UDVCuiInput,
 } from "@/components/ui";
 import { GUATEMALA_DATA } from "@/constants/guatemala";
 import { NIVELES_ACADEMICOS } from "@/constants/titulos";
@@ -18,6 +18,7 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
+  Keyboard,
   Modal,
   ScrollView,
   Text,
@@ -201,7 +202,10 @@ const RegisterInvestigador = () => {
         }}
       />
       <UDVContainer keyboardAvoiding edges={["bottom", "left", "right"]}>
-        <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
           <UDVCard>
             <UDVHeading className="mb-6">Datos Personales</UDVHeading>
             <UDVInput
@@ -241,7 +245,9 @@ const RegisterInvestigador = () => {
                 Departamento de Nacimiento
               </Text>
               <TouchableOpacity
-                onPress={() => setDeptoModalVisible(true)}
+                onPress={() => {
+                  (Keyboard.dismiss(), setDeptoModalVisible(true));
+                }}
                 className="bg-white border border-slate-200 p-4 rounded-lg"
                 disabled={loading}
               >
@@ -252,8 +258,7 @@ const RegisterInvestigador = () => {
                       : "text-lg text-slate-400"
                   }
                 >
-                  {form.departamentoNacimiento ||
-                    "Selecciona departamento..."}
+                  {form.departamentoNacimiento || "Selecciona departamento..."}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -263,14 +268,15 @@ const RegisterInvestigador = () => {
                 Municipio de Nacimiento
               </Text>
               <TouchableOpacity
-                onPress={() =>
-                  form.departamentoNacimiento
+                onPress={() => {
+                  (form.departamentoNacimiento
                     ? setMuniModalVisible(true)
                     : Alert.alert(
                         "Aviso",
                         "Primero selecciona un departamento",
-                      )
-                }
+                      ),
+                    Keyboard.dismiss());
+                }}
                 className="bg-white border border-slate-200 p-4 rounded-lg"
                 disabled={loading}
               >
@@ -291,7 +297,11 @@ const RegisterInvestigador = () => {
                 Facultad de Adscripción *
               </Text>
               <TouchableOpacity
-                onPress={() => setFacultadModalVisible(true)}
+                onPress={() => {
+                  {
+                    (Keyboard.dismiss(), setFacultadModalVisible(true));
+                  }
+                }}
                 className="bg-white border border-slate-200 p-4 rounded-lg"
                 disabled={loading}
               >
@@ -358,15 +368,16 @@ const RegisterInvestigador = () => {
           </UDVCard>
 
           <UDVCard className="mt-6">
-            <UDVHeading className="mb-6">
-              Título Inicial (Opcional)
-            </UDVHeading>
+            <UDVHeading className="mb-6">Título Inicial (Opcional)</UDVHeading>
             <View className="mb-4 m-2">
               <Text className="text-udvblue font-semibold mb-2">
                 Nivel Académico
               </Text>
               <TouchableOpacity
-                onPress={() => setNivelModalVisible(true)}
+                onPress={() => {
+                  Keyboard.dismiss();
+                  setNivelModalVisible(true);
+                }}
                 className="bg-white border border-slate-200 p-4 rounded-lg"
                 disabled={loading}
               >

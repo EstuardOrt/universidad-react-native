@@ -10,6 +10,7 @@ import {
   ViewProps,
   KeyboardAvoidingView,
   Platform,
+  Keyboard,
 } from "react-native";
 import { styled } from "nativewind";
 import { SafeAreaView as RNSafeAreaView, NativeSafeAreaViewProps } from "react-native-safe-area-context";
@@ -25,6 +26,7 @@ export const UDVButton: React.FC<UDVButtonProps> = ({
   label,
   variant = "primary",
   className = "",
+  onPress,
   ...props
 }) => {
   const baseStyles =
@@ -40,9 +42,17 @@ export const UDVButton: React.FC<UDVButtonProps> = ({
     outline: "text-udvblue",
   };
 
+  const handlePress = (e: any) => {
+    Keyboard.dismiss();
+    if (onPress) {
+      onPress(e);
+    }
+  };
+
   return (
     <TouchableOpacity
       className={`${baseStyles} ${variants[variant]} ${className}`}
+      onPress={handlePress}
       {...props}
     >
       <Text className={`${textColors[variant]} font-bold text-lg`}>

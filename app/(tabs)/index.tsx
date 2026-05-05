@@ -1,65 +1,22 @@
-import {
-  UDVButton,
-  UDVCard,
-  UDVContainer,
-  UDVHeading,
-  UDVInput,
-} from "@/components/ui";
-import React, { useState } from "react";
+import { UDVContainer, UDVHeading } from "@/components/ui";
+import React from "react";
+import { Image, Text, View } from "react-native";
 
-const LoginScreen = () => {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-
-  const handleLogin = () => {
-    console.log("Logging in with:", email, password);
-  };
-
+export default function WelcomeScreen() {
   return (
-    <UDVContainer>
-      <UDVHeading>Bienvenido</UDVHeading>
-
-      <UDVCard className="mt-8">
-        <UDVInput
-          label="Correo Electrónico"
-          placeholder="ejemplo@udv.edu.gt"
-          value={email}
-          onChangeText={setEmail}
-          keyboardType="email-address"
-          autoCapitalize="none"
+    <UDVContainer className="items-center justify-center flex-1 bg-white">
+      <View className="items-center justify-center p-4">
+        <Image
+          source={require("@/assets/images/logo_universidad.png")}
+          className="w-48 h-48 mb-8"
+          resizeMode="contain"
         />
-
-        <UDVInput
-          label="Contraseña"
-          placeholder="••••••••"
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
-        />
-
-        <UDVButton
-          label="Iniciar Sesión"
-          onPress={handleLogin}
-          variant="primary"
-          className="mt-4"
-        />
-
-        <UDVButton
-          label="Crear Cuenta"
-          onPress={() => console.log("Go to Register")}
-          variant="secondary"
-          className="mt-2"
-        />
-
-        <UDVButton
-          label="¿Olvidaste tu contraseña?"
-          onPress={() => console.log("Reset Password")}
-          variant="outline"
-          className="mt-4"
-        />
-      </UDVCard>
+        <UDVHeading className="text-center">Bienvenido</UDVHeading>
+        <Text className="text-slate-600 text-center mt-4 text-lg px-6">
+          Explora las facultades, investigaciones e investigadores de la
+          institución.
+        </Text>
+      </View>
     </UDVContainer>
   );
-};
-
-export default LoginScreen;
+}

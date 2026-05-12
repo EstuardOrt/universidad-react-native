@@ -33,7 +33,6 @@ const CarrerasByFacultad = () => {
   const [refreshing, setRefreshing] = useState(false);
   const [updating, setUpdating] = useState(false);
 
-  // Estados para edición de carreras
   const [editingCarreraId, setEditingCarreraId] = useState<number | null>(null);
   const [formCarrera, setFormCarrera] = useState<Carrera | null>(null);
 
@@ -328,7 +327,10 @@ const CarrerasByFacultad = () => {
                   onPress={() =>
                     router.push({
                       pathname: "/facultades/[id]/register-carrera",
-                      params: { id, nombreFacultad: facultad?.nombre },
+                      params: {
+                        id: id as string,
+                        nombreFacultad: facultad?.nombre,
+                      },
                     })
                   }
                 />

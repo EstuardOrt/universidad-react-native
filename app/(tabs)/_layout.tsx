@@ -17,9 +17,7 @@ interface TabIconProps {
   onPress: () => void;
 }
 
-// Componente Individual del Ícono
 const TabItem = ({ focused, icon, onPress }: TabIconProps) => {
-  // Animación del ícono (se eleva y crece un poco al estar activo)
   const iconStyle = useAnimatedStyle(() => {
     return {
       transform: [
@@ -56,7 +54,6 @@ const TabItem = ({ focused, icon, onPress }: TabIconProps) => {
   );
 };
 
-// Barra de Navegación Personalizada
 const CustomTabBar = ({
   state,
   descriptors,
@@ -65,11 +62,9 @@ const CustomTabBar = ({
   const insets = useSafeAreaInsets();
   const tabbar = components.tabbar;
 
-  // Calculamos el ancho de cada pestaña dinámicamente
   const TAB_BAR_WIDTH = width - tabbar.horizontalInset * 2;
   const TAB_WIDTH = TAB_BAR_WIDTH / state.routes.length;
 
-  // Estilo animado para el indicador que se desliza
   const animatedIndicatorStyle = useAnimatedStyle(() => {
     return {
       transform: [
@@ -102,7 +97,6 @@ const CustomTabBar = ({
         shadowRadius: 10,
       }}
     >
-      {/* Píldora Dorada Deslizante */}
       <Animated.View
         style={[
           {
@@ -121,7 +115,6 @@ const CustomTabBar = ({
         />
       </Animated.View>
 
-      {/* Botones de las pestañas */}
       {state.routes.map((route, index) => {
         const isFocused = state.index === index;
         const tabData = tabs.find((t) => t.name === route.name);

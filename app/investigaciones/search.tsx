@@ -5,12 +5,13 @@ import {
   UDVHeading,
   UDVInput,
 } from "@/components/ui";
-import { facultadService } from "@/services/facultadService";
+import { useFacultades } from "@/hooks/useFacultades";
+import { useSearch } from "@/hooks/useSearch";
 import { investigacionService } from "@/services/investigacionService";
 import { investigadorService } from "@/services/investigadorService";
-import { Facultad, Investigador, Proyecto } from "@/types/api";
+import { Investigador, Proyecto } from "@/types/api";
 import { Stack, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -74,30 +75,61 @@ const SelectionModal = ({
 const SearchInvestigacion = () => {
   const router = useRouter();
 
-  // Search state
-  const [searchTitulo, setSearchTitulo] = useState("");
-  const [searchFacultadId, setSearchFacultadId] = useState("");
-  const [searchInvestigadorId, setSearchInvestigadorId] = useState("");
-
-  // Data state
-  const [facultades, setFacultades] = useState<Facultad[]>([]);
-  const [investigadores, setInvestigadores] = useState<Investigador[]>([]);
+  const {
+    facultades,
+    loading: loadingFacultades,
+    formattedForSelection: facultadOptions,
+  } = useFacultades();
+  const [proyectos, setProyectos] = useState<Proyecto[]>([]);
   const [allInvestigadores, setAllInvestigadores] = useState<Investigador[]>(
     [],
   );
-  const [proyectos, setProyectos] = useState<Proyecto[]>([]);
+  const [investigadoresFiltrados, setInvestigadoresFiltrados] = useState<
+    Investigador[]
+  >([]);
 
-  // Loading states
-  const [loading, setLoading] = useState(false);
-  const [loadingFacultades, setLoadingFacultades] = useState(true);
+  const [loading, setLoading] = useState(true);
   const [loadingInvestigadores, setLoadingInvestigadores] = useState(false);
 
-  // Modals
+  const filterConfig = useCallback(
+    (item: Proyecto, query: string, filters: any) => {
+      const matchesTitle = item.titulo
+        .toLowerCase()
+        .includes(query.toLowerCase());
+
+      const matchesFacultad =
+        !filters.facultadId ||
+        Number(item.facultadId) === Number(filters.facultadId);
+
+      const matchesInvestigador =
+        !filters.investigadorId ||
+        Number(item.investigadorResponsableId) ===
+          Number(filters.investigadorId) ||
+        (item.equipoTrabajo &&
+          item.equipoTrabajo.some(
+            (miembro) =>
+              Number(miembro.investigadorAsociadoId) ===
+              Number(filters.investigadorId),
+          ));
+
+      return matchesTitle && matchesFacultad && matchesInvestigador;
+    },
+    [],
+  );
+
+  const {
+    query: searchTitulo,
+    setQuery: setSearchTitulo,
+    filters,
+    updateFilter,
+    resetFilters,
+    filteredData: filteredProyectos,
+  } = useSearch<Proyecto>(proyectos, filterConfig);
+
   const [facultadModalVisible, setFacultadModalVisible] = useState(false);
   const [investigadorModalVisible, setInvestigadorModalVisible] =
     useState(false);
 
-  // Add Member Modal State
   const [addMemberModalVisible, setAddMemberModalVisible] = useState(false);
   const [selectedProyectoId, setSelectedProyectoId] = useState<number | null>(
     null,
@@ -114,30 +146,31 @@ const SearchInvestigacion = () => {
   const [memberInvestigadorModalVisible, setMemberInvestigadorModalVisible] =
     useState(false);
 
-  // Initial Load
-  useEffect(() => {
-    const loadInitialData = async () => {
-      try {
-        const [facultadesData, investigadoresData] = await Promise.all([
-          facultadService.getFacultades(),
-          investigadorService.getAllInvestigadores(),
-        ]);
-        setFacultades(facultadesData);
-        setAllInvestigadores(investigadoresData);
-      } catch (error) {
-        console.error("Error cargando datos iniciales", error);
-      } finally {
-        setLoadingFacultades(false);
-      }
-    };
-    loadInitialData();
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [proyectosData, investigadoresData] = await Promise.all([
+        investigacionService.searchProyectos({}),
+        investigadorService.getAllInvestigadores(),
+      ]);
+      setProyectos(proyectosData);
+      setAllInvestigadores(investigadoresData);
+    } catch (error) {
+      console.error("Error cargando datos", error);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  // Load Investigators for Search Filter
   useEffect(() => {
-    if (!searchFacultadId) {
-      setInvestigadores([]);
-      setSearchInvestigadorId("");
+    loadData();
+  }, [loadData]);
+
+  useEffect(() => {
+    const facultadId = filters.facultadId;
+    if (!facultadId) {
+      setInvestigadoresFiltrados([]);
+      updateFilter("investigadorId", "");
       return;
     }
 
@@ -145,14 +178,14 @@ const SearchInvestigacion = () => {
       setLoadingInvestigadores(true);
       try {
         const data = await investigadorService.getInvestigadoresByFacultad(
-          Number(searchFacultadId),
+          Number(facultadId),
         );
-        setInvestigadores(data);
+        setInvestigadoresFiltrados(data);
         if (
-          searchInvestigadorId &&
-          !data.find((inv) => inv.id?.toString() === searchInvestigadorId)
+          filters.investigadorId &&
+          !data.find((inv) => inv.id?.toString() === filters.investigadorId)
         ) {
-          setSearchInvestigadorId("");
+          updateFilter("investigadorId", "");
         }
       } catch (error) {
         console.error("Error al cargar investigadores:", error);
@@ -161,9 +194,8 @@ const SearchInvestigacion = () => {
       }
     };
     loadInvestigadores();
-  }, [searchFacultadId]);
+  }, [filters.facultadId]);
 
-  // Load Investigators for Add Member Modal
   useEffect(() => {
     if (!memberFacultadId) {
       setMemberInvestigadores([]);
@@ -177,46 +209,12 @@ const SearchInvestigacion = () => {
           Number(memberFacultadId),
         );
         setMemberInvestigadores(data);
-        if (
-          memberInvestigadorId &&
-          !data.find((inv) => inv.id?.toString() === memberInvestigadorId)
-        ) {
-          setMemberInvestigadorId("");
-        }
       } catch (error) {
         console.error("Error al cargar investigadores para equipo:", error);
       }
     };
     loadMemberInvestigadores();
   }, [memberFacultadId]);
-
-  const handleSearch = async () => {
-    setLoading(true);
-    try {
-      const params: any = {};
-      if (searchTitulo) params.titulo = searchTitulo;
-      if (searchFacultadId) params.facultadId = Number(searchFacultadId);
-      if (searchInvestigadorId)
-        params.investigadorId = Number(searchInvestigadorId);
-
-      const data = await investigacionService.searchProyectos(params);
-      setProyectos(data);
-      if (data.length === 0) {
-        Alert.alert("Info", "No se encontraron proyectos con esos filtros.");
-      }
-    } catch (error: any) {
-      Alert.alert("Error", "Ocurrió un error al buscar proyectos.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleResetFilters = () => {
-    setSearchTitulo("");
-    setSearchFacultadId("");
-    setSearchInvestigadorId("");
-    setProyectos([]);
-  };
 
   const handleAddMember = async () => {
     if (!selectedProyectoId || !memberInvestigadorId) {
@@ -237,8 +235,8 @@ const SearchInvestigacion = () => {
       setAddMemberModalVisible(false);
       setMemberFacultadId("");
       setMemberInvestigadorId("");
-      // Recargar la búsqueda para ver reflejado el nuevo miembro en el contador
-      handleSearch();
+
+      loadData();
     } catch (error: any) {
       Alert.alert(
         "Error",
@@ -260,6 +258,7 @@ const SearchInvestigacion = () => {
   const getFacultadNombre = (id: string) =>
     facultades.find((f) => f.id?.toString() === id)?.nombre ||
     "Cualquier Facultad";
+
   const getInvestigadorNombre = (id: string, list: Investigador[]) => {
     if (!id) return "Cualquier Investigador";
     const inv = list.find((i) => i.id?.toString() === id);
@@ -282,13 +281,13 @@ const SearchInvestigacion = () => {
         }}
       />
       <UDVContainer keyboardAvoiding edges={["bottom", "left", "right"]}>
-        {loadingFacultades ? (
+        {loadingFacultades && proyectos.length === 0 ? (
           <View className="flex-1 justify-center items-center">
             <ActivityIndicator size="large" color="#083e8c" />
           </View>
         ) : (
           <FlatList
-            data={proyectos}
+            data={filteredProyectos}
             keyExtractor={(item) => item.id?.toString() || item.titulo}
             keyboardShouldPersistTaps="handled"
             ListHeaderComponent={
@@ -315,70 +314,54 @@ const SearchInvestigacion = () => {
                   >
                     <Text
                       className={
-                        searchFacultadId
+                        filters.facultadId
                           ? "text-lg text-slate-800"
                           : "text-lg text-slate-400"
                       }
                     >
-                      {getFacultadNombre(searchFacultadId)}
+                      {getFacultadNombre(filters.facultadId)}
                     </Text>
                   </TouchableOpacity>
                 </View>
 
-                {searchFacultadId !== "" && (
-                  <View className="mb-4 m-2">
-                    <Text className="text-udvblue font-semibold mb-2">
-                      Filtrar por Investigador
-                    </Text>
-                    <TouchableOpacity
-                      onPress={() => {
-                        Keyboard.dismiss();
-                        setInvestigadorModalVisible(true);
-                      }}
-                      className="bg-white border border-slate-200 p-4 rounded-lg flex-row justify-between items-center"
-                    >
-                      <Text
-                        className={
-                          searchInvestigadorId
-                            ? "text-lg text-slate-800"
-                            : "text-lg text-slate-400"
-                        }
-                      >
-                        {getInvestigadorNombre(
-                          searchInvestigadorId,
-                          investigadores,
-                        )}
+                {filters.facultadId !== "" &&
+                  filters.facultadId !== undefined && (
+                    <View className="mb-4 m-2">
+                      <Text className="text-udvblue font-semibold mb-2">
+                        Filtrar por Investigador
                       </Text>
-                      {loadingInvestigadores && (
-                        <ActivityIndicator size="small" color="#083e8c" />
-                      )}
-                    </TouchableOpacity>
-                  </View>
-                )}
-
-                <View className="mt-2 flex-row gap-4 px-2">
-                  {loading ? (
-                    <View className="flex-1 items-center justify-center py-4">
-                      <ActivityIndicator size="large" color="#083e8c" />
+                      <TouchableOpacity
+                        onPress={() => {
+                          Keyboard.dismiss();
+                          setInvestigadorModalVisible(true);
+                        }}
+                        className="bg-white border border-slate-200 p-4 rounded-lg flex-row justify-between items-center"
+                      >
+                        <Text
+                          className={
+                            filters.investigadorId
+                              ? "text-lg text-slate-800"
+                              : "text-lg text-slate-400"
+                          }
+                        >
+                          {getInvestigadorNombre(
+                            filters.investigadorId,
+                            investigadoresFiltrados,
+                          )}
+                        </Text>
+                        {loadingInvestigadores && (
+                          <ActivityIndicator size="small" color="#083e8c" />
+                        )}
+                      </TouchableOpacity>
                     </View>
-                  ) : (
-                    <>
-                      <View className="flex-1">
-                        <UDVButton
-                          label="Limpiar"
-                          variant="outline"
-                          onPress={handleResetFilters}
-                        />
-                      </View>
-                      <View className="flex-1">
-                        <UDVButton
-                          label="Buscar"
-                          variant="primary"
-                          onPress={handleSearch}
-                        />
-                      </View>
-                    </>
                   )}
+
+                <View className="mt-2 px-2">
+                  <UDVButton
+                    label="Limpiar Filtros"
+                    variant="outline"
+                    onPress={resetFilters}
+                  />
                 </View>
               </UDVCard>
             }
@@ -438,9 +421,9 @@ const SearchInvestigacion = () => {
               </UDVCard>
             )}
             ListEmptyComponent={
-              !loading && proyectos.length === 0 ? (
+              !loading && filteredProyectos.length === 0 ? (
                 <Text className="text-center text-slate-400 mt-4">
-                  Usa los filtros arriba para buscar proyectos.
+                  No se encontraron proyectos con los filtros seleccionados.
                 </Text>
               ) : null
             }
@@ -449,21 +432,16 @@ const SearchInvestigacion = () => {
         )}
       </UDVContainer>
 
-      {/* Search Modals */}
       <SelectionModal
         visible={facultadModalVisible}
         onClose={() => setFacultadModalVisible(false)}
         title="Facultad"
         options={[
           { label: "Cualquier Facultad", value: "" },
-          ...facultades.map((f) => ({
-            label: f.nombre,
-            value: f.id?.toString() || "",
-          })),
+          ...facultadOptions,
         ]}
         onSelect={(val) => {
-          setSearchFacultadId(val);
-          setSearchInvestigadorId(""); // Reset investigator when faculty changes
+          updateFilter("facultadId", val);
         }}
       />
 
@@ -473,15 +451,14 @@ const SearchInvestigacion = () => {
         title="Investigador"
         options={[
           { label: "Cualquier Investigador", value: "" },
-          ...investigadores.map((i) => ({
+          ...investigadoresFiltrados.map((i) => ({
             label: `${i.nombres} ${i.apellidos}`,
             value: i.id?.toString() || "",
           })),
         ]}
-        onSelect={setSearchInvestigadorId}
+        onSelect={(val) => updateFilter("investigadorId", val)}
       />
 
-      {/* Add Member Modal */}
       <Modal visible={addMemberModalVisible} transparent animationType="fade">
         <View className="flex-1 justify-center bg-black/70 px-6">
           <View className="bg-white rounded-2xl p-6 shadow-2xl">
@@ -567,10 +544,7 @@ const SearchInvestigacion = () => {
           setTimeout(() => setAddMemberModalVisible(true), 100);
         }}
         title="Facultad del Miembro"
-        options={facultades.map((f) => ({
-          label: f.nombre,
-          value: f.id?.toString() || "",
-        }))}
+        options={facultadOptions}
         onSelect={(val) => {
           setMemberFacultadId(val);
           setMemberFacultadModalVisible(false);

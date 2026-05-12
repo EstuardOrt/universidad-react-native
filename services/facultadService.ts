@@ -1,58 +1,84 @@
-import api from './api';
-import { Facultad, Carrera } from '@/types/api';
+import { Carrera, Facultad } from "@/types/api";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import api from "./api";
+
+const CACHE_KEY = "udv_facultades_cache";
+const CACHE_EXPIRATION = 1000 * 60 * 60 * 24; // 24 horas
 
 export const facultadService = {
-  /**
-   * Obtiene el catálogo completo de facultades.
-   */
-  getFacultades: async (): Promise<Facultad[]> => {
-    const response = await api.get<Facultad[]>('/facultades');
-    return response.data;
+  getFacultades: async (
+    onBackgroundUpdate?: (data: Facultad[]) => void,
+  ): Promise<Facultad[]> => {
+    try {
+      const cached = await AsyncStorage.getItem(CACHE_KEY);
+      if (cached) {
+        const { data, timestamp } = JSON.parse(cached);
+
+        facultadService
+          ._fetchAndCacheFacultades()
+          .then((freshData) => {
+            if (onBackgroundUpdate) onBackgroundUpdate(freshData);
+          })
+          .catch((err) =>
+            console.error(
+              "Error en actualización de fondo de facultades:",
+              err,
+            ),
+          );
+
+        return data;
+      }
+    } catch (error) {
+      console.error("Error al leer la caché de facultades:", error);
+    }
+
+    return await facultadService._fetchAndCacheFacultades();
   },
 
-  /**
-   * Registra una nueva facultad.
-   */
+  _fetchAndCacheFacultades: async (): Promise<Facultad[]> => {
+    const response = await api.get<Facultad[]>("/facultades");
+    const data = response.data;
+    try {
+      await AsyncStorage.setItem(
+        CACHE_KEY,
+        JSON.stringify({
+          data,
+          timestamp: Date.now(),
+        }),
+      );
+    } catch (error) {
+      console.error("Error al guardar facultades en caché:", error);
+    }
+    return data;
+  },
+
   createFacultad: async (data: Facultad): Promise<Facultad> => {
-    const response = await api.post<Facultad>('/facultades', data);
+    const response = await api.post<Facultad>("/facultades", data);
     return response.data;
   },
 
-  /**
-   * Obtiene una facultad específica por su ID.
-   */
   getFacultadById: async (id: number): Promise<Facultad> => {
     const response = await api.get<Facultad>(`/facultades/${id}`);
     return response.data;
   },
 
-  /**
-   * Recupera las carreras vinculadas a una facultad específica.
-   */
   getCarrerasByFacultad: async (facultadId: number): Promise<Carrera[]> => {
-    const response = await api.get<Carrera[]>(`/facultades/${facultadId}/carreras`);
+    const response = await api.get<Carrera[]>(
+      `/facultades/${facultadId}/carreras`,
+    );
     return response.data;
   },
 
-  /**
-   * Registra una nueva carrera profesional.
-   */
   createCarrera: async (data: Carrera): Promise<Carrera> => {
-    const response = await api.post<Carrera>('/carreras', data);
+    const response = await api.post<Carrera>("/carreras", data);
     return response.data;
   },
 
-  /**
-   * Actualiza los datos de una facultad existente.
-   */
   updateFacultad: async (id: number, data: Facultad): Promise<Facultad> => {
     const response = await api.put<Facultad>(`/facultades/${id}`, data);
     return response.data;
   },
 
-  /**
-   * Actualiza los datos de una carrera existente.
-   */
   updateCarrera: async (id: number, data: Carrera): Promise<Carrera> => {
     const response = await api.put<Carrera>(`/carreras/${id}`, data);
     return response.data;

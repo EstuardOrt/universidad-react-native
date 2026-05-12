@@ -6,10 +6,12 @@ import {
   UDVHeading,
   UDVInput,
 } from "@/components/ui";
-import { facultadService } from "@/services/facultadService";
+import { useFacultades } from "@/hooks/useFacultades";
+import { useForm } from "@/hooks/useForm";
+import { useSelectionModal } from "@/hooks/useSelectionModal";
 import { investigacionService } from "@/services/investigacionService";
 import { investigadorService } from "@/services/investigadorService";
-import { Facultad, Investigador } from "@/types/api";
+import { Investigador } from "@/types/api";
 import { Stack, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import {
@@ -17,12 +19,11 @@ import {
   Alert,
   FlatList,
   Image,
-  Keyboard,
   Modal,
   ScrollView,
   Text,
   TouchableOpacity,
-  View,
+  View
 } from "react-native";
 
 interface SelectionModalProps {
@@ -57,7 +58,6 @@ const SelectionModal = ({
               className="py-4 border-b border-slate-100"
               onPress={() => {
                 onSelect(item.value);
-                onClose();
               }}
             >
               <Text className="text-lg text-slate-800">{item.label}</Text>
@@ -76,53 +76,110 @@ const SelectionModal = ({
 
 const RegisterInvestigacion = () => {
   const router = useRouter();
-  const [loading, setLoading] = useState(false);
-  const [facultades, setFacultades] = useState<Facultad[]>([]);
-  const [loadingFacultades, setLoadingFacultades] = useState(true);
+  const {
+    facultades,
+    loading: loadingFacultades,
+    formattedForSelection: facultadOptions,
+  } = useFacultades();
 
   const [investigadores, setInvestigadores] = useState<Investigador[]>([]);
   const [loadingInvestigadores, setLoadingInvestigadores] = useState(false);
 
-  // Modales
-  const [facultadModalVisible, setFacultadModalVisible] = useState(false);
-  const [investigadorModalVisible, setInvestigadorModalVisible] =
-    useState(false);
+  const facultadModal = useSelectionModal();
+  const responsableModal = useSelectionModal();
+  const equipoModal = useSelectionModal();
 
-  const [form, setForm] = useState({
-    titulo: "",
-    fechaRealizacion: "",
-    duracion: "",
-    facultadId: "",
-    investigadorResponsableId: "",
+  const {
+    values: form,
+    isSubmitting: loading,
+    handleChange,
+    setFieldValue,
+    handleSubmit,
+    isValidDate,
+    convertToApiDate,
+  } = useForm({
+    initialValues: {
+      titulo: "",
+      fechaRealizacion: "",
+      duracion: "",
+      facultadId: "",
+      investigadorResponsableId: "",
+      equipoTrabajo: [] as { investigadorAsociadoId: string }[],
+    },
+    onSubmit: async (values) => {
+      if (
+        !values.titulo ||
+        !values.fechaRealizacion ||
+        !values.duracion ||
+        !values.facultadId ||
+        !values.investigadorResponsableId
+      ) {
+        Alert.alert(
+          "Error",
+          "Por favor completa todos los campos obligatorios (*).",
+        );
+        return;
+      }
+
+      if (!isValidDate(values.fechaRealizacion)) {
+        Alert.alert("Error", "La fecha de realización no es válida.");
+        return;
+      }
+
+      const idsSeleccionados = new Set<string>();
+      idsSeleccionados.add(values.investigadorResponsableId);
+
+      const equipoValido = [];
+      for (const miembro of values.equipoTrabajo) {
+        if (miembro.investigadorAsociadoId !== "") {
+          if (idsSeleccionados.has(miembro.investigadorAsociadoId)) {
+            Alert.alert(
+              "Aviso",
+              "Un investigador no puede estar dos veces en el equipo (ni como responsable y asociado al mismo tiempo). Se ignorarán los duplicados.",
+            );
+          } else {
+            idsSeleccionados.add(miembro.investigadorAsociadoId);
+            equipoValido.push({
+              investigadorAsociadoId: Number(miembro.investigadorAsociadoId),
+            });
+          }
+        }
+      }
+
+      try {
+        const payload = {
+          titulo: values.titulo,
+          fechaRealizacion: convertToApiDate(values.fechaRealizacion),
+          duracion: values.duracion,
+          facultadId: Number(values.facultadId),
+          investigadorResponsableId: Number(values.investigadorResponsableId),
+          equipoTrabajo: equipoValido,
+        };
+
+        await investigacionService.createProyecto(payload);
+        Alert.alert(
+          "Éxito",
+          "Proyecto de investigación registrado correctamente.",
+        );
+        router.back();
+      } catch (error: any) {
+        Alert.alert(
+          "Error",
+          error.response?.data?.message || "Error al registrar el proyecto.",
+        );
+      }
+    },
   });
 
-  const [equipoTrabajo, setEquipoTrabajo] = useState<
-    { investigadorAsociadoId: string }[]
-  >([]);
-  const [equipoModalVisible, setEquipoModalVisible] = useState(false);
   const [currentEquipoIndex, setCurrentEquipoIndex] = useState<number | null>(
     null,
   );
 
   useEffect(() => {
-    const loadFacultades = async () => {
-      try {
-        const data = await facultadService.getFacultades();
-        setFacultades(data);
-      } catch (error) {
-        Alert.alert("Error", "No se pudieron cargar las facultades.");
-      } finally {
-        setLoadingFacultades(false);
-      }
-    };
-    loadFacultades();
-  }, []);
-
-  useEffect(() => {
     if (!form.facultadId) {
       setInvestigadores([]);
-      setForm((prev) => ({ ...prev, investigadorResponsableId: "" }));
-      setEquipoTrabajo([]); // Limpiar equipo si cambia la facultad principal
+      setFieldValue("investigadorResponsableId", "");
+      setFieldValue("equipoTrabajo", []);
       return;
     }
 
@@ -134,26 +191,21 @@ const RegisterInvestigacion = () => {
         );
         setInvestigadores(data);
 
-        // Limpiar responsable si ya no pertenece a la facultad
         if (
           form.investigadorResponsableId &&
           !data.find(
             (inv) => inv.id?.toString() === form.investigadorResponsableId,
           )
         ) {
-          setForm((prev) => ({ ...prev, investigadorResponsableId: "" }));
+          setFieldValue("investigadorResponsableId", "");
         }
 
-        // Limpiar miembros del equipo que ya no pertenezcan a la facultad
-        setEquipoTrabajo((prevEquipo) =>
-          prevEquipo.filter(
-            (m) =>
-              !m.investigadorAsociadoId ||
-              data.find(
-                (inv) => inv.id?.toString() === m.investigadorAsociadoId,
-              ),
-          ),
+        const updatedEquipo = form.equipoTrabajo.filter(
+          (m) =>
+            !m.investigadorAsociadoId ||
+            data.find((inv) => inv.id?.toString() === m.investigadorAsociadoId),
         );
+        setFieldValue("equipoTrabajo", updatedEquipo);
       } catch (error) {
         console.error("Error al cargar investigadores por facultad:", error);
       } finally {
@@ -162,21 +214,6 @@ const RegisterInvestigacion = () => {
     };
     loadInvestigadores();
   }, [form.facultadId]);
-
-  const convertToApiDate = (dateStr: string) => {
-    if (!dateStr || dateStr.length !== 10) return "";
-    const [day, month, year] = dateStr.split("/");
-    return `${year}-${month}-${day}`;
-  };
-
-  const isValidDate = (dateStr: string) => {
-    if (!dateStr || dateStr.length !== 10) return false;
-    const [day, month, year] = dateStr.split("/").map(Number);
-    if (month < 1 || month > 12) return false;
-    if (year < 1900 || year > new Date().getFullYear() + 10) return false;
-    const daysInMonth = new Date(year, month, 0).getDate();
-    return day >= 1 && day <= daysInMonth;
-  };
 
   const getFacultadNombre = () =>
     facultades.find((f) => f.id?.toString() === form.facultadId)?.nombre ||
@@ -191,81 +228,17 @@ const RegisterInvestigacion = () => {
   };
 
   const addEquipoMember = () => {
-    setEquipoTrabajo([...equipoTrabajo, { investigadorAsociadoId: "" }]);
+    setFieldValue("equipoTrabajo", [
+      ...form.equipoTrabajo,
+      { investigadorAsociadoId: "" },
+    ]);
   };
 
   const removeEquipoMember = (indexToRemove: number) => {
-    setEquipoTrabajo(
-      equipoTrabajo.filter((_, index) => index !== indexToRemove),
+    setFieldValue(
+      "equipoTrabajo",
+      form.equipoTrabajo.filter((_, index) => index !== indexToRemove),
     );
-  };
-
-  const handleRegister = async () => {
-    if (
-      !form.titulo ||
-      !form.fechaRealizacion ||
-      !form.duracion ||
-      !form.facultadId ||
-      !form.investigadorResponsableId
-    ) {
-      Alert.alert(
-        "Error",
-        "Por favor completa todos los campos obligatorios (*).",
-      );
-      return;
-    }
-
-    if (!isValidDate(form.fechaRealizacion)) {
-      Alert.alert("Error", "La fecha de realización no es válida.");
-      return;
-    }
-
-    // Filtrar miembros vacíos, validar que no se repitan y convertirlos a formato API
-    const idsSeleccionados = new Set<string>();
-    idsSeleccionados.add(form.investigadorResponsableId); // Agregar al responsable
-
-    const equipoValido = [];
-    for (const miembro of equipoTrabajo) {
-      if (miembro.investigadorAsociadoId !== "") {
-        if (idsSeleccionados.has(miembro.investigadorAsociadoId)) {
-          Alert.alert(
-            "Aviso",
-            "Un investigador no puede estar dos veces en el equipo (ni como responsable y asociado al mismo tiempo). Se ignorarán los duplicados.",
-          );
-        } else {
-          idsSeleccionados.add(miembro.investigadorAsociadoId);
-          equipoValido.push({
-            investigadorAsociadoId: Number(miembro.investigadorAsociadoId),
-          });
-        }
-      }
-    }
-
-    setLoading(true);
-    try {
-      const payload = {
-        titulo: form.titulo,
-        fechaRealizacion: convertToApiDate(form.fechaRealizacion),
-        duracion: form.duracion,
-        facultadId: Number(form.facultadId),
-        investigadorResponsableId: Number(form.investigadorResponsableId),
-        equipoTrabajo: equipoValido,
-      };
-
-      await investigacionService.createProyecto(payload);
-      Alert.alert(
-        "Éxito",
-        "Proyecto de investigación registrado correctamente.",
-      );
-      router.back();
-    } catch (error: any) {
-      Alert.alert(
-        "Error",
-        error.response?.data?.message || "Error al registrar el proyecto.",
-      );
-    } finally {
-      setLoading(false);
-    }
   };
 
   if (loadingFacultades) {
@@ -301,7 +274,7 @@ const RegisterInvestigacion = () => {
               label="Título del Proyecto *"
               placeholder="Ej. Arquitectura Blockchain"
               value={form.titulo}
-              onChangeText={(text) => setForm({ ...form, titulo: text })}
+              onChangeText={(text) => handleChange("titulo", text)}
               editable={!loading}
             />
 
@@ -309,9 +282,7 @@ const RegisterInvestigacion = () => {
               label="Fecha de Realización (DD/MM/AAAA) *"
               placeholder="Ej. 16/04/2026"
               value={form.fechaRealizacion}
-              onChangeText={(text) =>
-                setForm({ ...form, fechaRealizacion: text })
-              }
+              onChangeText={(text) => handleChange("fechaRealizacion", text)}
               editable={!loading}
             />
 
@@ -319,7 +290,7 @@ const RegisterInvestigacion = () => {
               label="Duración *"
               placeholder="Ej. 18 meses"
               value={form.duracion}
-              onChangeText={(text) => setForm({ ...form, duracion: text })}
+              onChangeText={(text) => handleChange("duracion", text)}
               editable={!loading}
             />
 
@@ -328,9 +299,7 @@ const RegisterInvestigacion = () => {
                 Facultad Vinculada *
               </Text>
               <TouchableOpacity
-                onPress={() => {
-                  (Keyboard.dismiss(), setFacultadModalVisible(true));
-                }}
+                onPress={() => facultadModal.open(form.facultadId)}
                 className="bg-white border border-slate-200 p-4 rounded-lg"
                 disabled={loading}
               >
@@ -352,7 +321,6 @@ const RegisterInvestigacion = () => {
               </Text>
               <TouchableOpacity
                 onPress={() => {
-                  Keyboard.dismiss();
                   if (!form.facultadId) {
                     Alert.alert(
                       "Aviso",
@@ -360,7 +328,7 @@ const RegisterInvestigacion = () => {
                     );
                     return;
                   }
-                  setInvestigadorModalVisible(true);
+                  responsableModal.open(form.investigadorResponsableId);
                 }}
                 className="bg-white border border-slate-200 p-4 rounded-lg flex-row justify-between items-center"
                 disabled={loading || loadingInvestigadores}
@@ -398,14 +366,14 @@ const RegisterInvestigacion = () => {
               </TouchableOpacity>
             </View>
 
-            {equipoTrabajo.length === 0 ? (
+            {form.equipoTrabajo.length === 0 ? (
               <Text className="text-slate-500 italic mb-2">
                 {!form.facultadId
                   ? "Selecciona una facultad primero para agregar miembros."
                   : "No hay miembros adicionales en el equipo."}
               </Text>
             ) : (
-              equipoTrabajo.map((miembro, index) => (
+              form.equipoTrabajo.map((miembro, index) => (
                 <View
                   key={index}
                   className="mb-4 bg-slate-50 p-4 rounded-lg border border-slate-200"
@@ -425,9 +393,8 @@ const RegisterInvestigacion = () => {
                   </View>
                   <TouchableOpacity
                     onPress={() => {
-                      Keyboard.dismiss();
                       setCurrentEquipoIndex(index);
-                      setEquipoModalVisible(true);
+                      equipoModal.open(miembro.investigadorAsociadoId);
                     }}
                     className="bg-white border border-slate-200 p-4 rounded-lg"
                     disabled={loading}
@@ -455,7 +422,7 @@ const RegisterInvestigacion = () => {
                 <UDVButton
                   label="Registrar Proyecto"
                   variant="primary"
-                  onPress={handleRegister}
+                  onPress={handleSubmit}
                 />
                 <UDVButton
                   label="Cancelar"
@@ -469,31 +436,34 @@ const RegisterInvestigacion = () => {
       </UDVContainer>
 
       <SelectionModal
-        visible={facultadModalVisible}
-        onClose={() => setFacultadModalVisible(false)}
+        visible={facultadModal.isVisible}
+        onClose={facultadModal.close}
         title="Selecciona Facultad"
-        options={facultades.map((f) => ({
-          label: f.nombre,
-          value: f.id?.toString() || "",
-        }))}
-        onSelect={(val) => setForm({ ...form, facultadId: val })}
+        options={facultadOptions}
+        onSelect={(val) =>
+          facultadModal.handleSelect(val, (v) => setFieldValue("facultadId", v))
+        }
       />
 
       <SelectionModal
-        visible={investigadorModalVisible}
-        onClose={() => setInvestigadorModalVisible(false)}
+        visible={responsableModal.isVisible}
+        onClose={responsableModal.close}
         title="Investigador Responsable"
         options={investigadores.map((i) => ({
           label: `${i.nombres} ${i.apellidos} (CUI: ${i.cui})`,
           value: i.id?.toString() || "",
         }))}
-        onSelect={(val) => setForm({ ...form, investigadorResponsableId: val })}
+        onSelect={(val) =>
+          responsableModal.handleSelect(val, (v) =>
+            setFieldValue("investigadorResponsableId", v),
+          )
+        }
       />
 
       <SelectionModal
-        visible={equipoModalVisible}
+        visible={equipoModal.isVisible}
         onClose={() => {
-          setEquipoModalVisible(false);
+          equipoModal.close();
           setCurrentEquipoIndex(null);
         }}
         title="Investigador Asociado"
@@ -502,11 +472,13 @@ const RegisterInvestigacion = () => {
           value: i.id?.toString() || "",
         }))}
         onSelect={(val) => {
-          if (currentEquipoIndex !== null) {
-            const newEquipo = [...equipoTrabajo];
-            newEquipo[currentEquipoIndex].investigadorAsociadoId = val;
-            setEquipoTrabajo(newEquipo);
-          }
+          equipoModal.handleSelect(val, (v) => {
+            if (currentEquipoIndex !== null) {
+              const newEquipo = [...form.equipoTrabajo];
+              newEquipo[currentEquipoIndex].investigadorAsociadoId = v;
+              setFieldValue("equipoTrabajo", newEquipo);
+            }
+          });
         }}
       />
     </>

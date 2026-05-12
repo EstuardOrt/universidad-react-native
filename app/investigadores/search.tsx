@@ -140,7 +140,6 @@ const SearchInvestigador = () => {
 
     setLoading(true);
     try {
-      // Convertir fecha visual DD/MM/AAAA a API YYYY-MM-DD
       const [day, month, year] = form.fechaNacimiento.split("/");
       const apiDate = `${year}-${month}-${day}`;
 
@@ -156,7 +155,7 @@ const SearchInvestigador = () => {
       if (section === "personal") setIsEditingPersonal(false);
       if (section === "contact") setIsEditingContact(false);
 
-      handleSearch(); // Recargar datos
+      handleSearch();
     } catch (error: any) {
       Alert.alert(
         "Error",
@@ -451,7 +450,6 @@ const SearchInvestigador = () => {
         </ScrollView>
       </UDVContainer>
 
-      {/* Modales de Selección */}
       <SelectionModal
         visible={facultadModalVisible}
         onClose={() => setFacultadModalVisible(false)}
@@ -493,7 +491,6 @@ const SearchInvestigador = () => {
         }
       />
 
-      {/* Modal para agregar título */}
       <Modal visible={addTitleModalVisible} transparent animationType="fade">
         <View className="flex-1 justify-center bg-black/70 px-6">
           <View className="bg-white rounded-2xl p-6 shadow-2xl">

@@ -1,8 +1,7 @@
 import { UDVCard, UDVContainer, UDVHeading, UDVInput } from "@/components/ui";
-import { facultadService } from "@/services/facultadService";
-import { Facultad } from "@/types/api";
+import { useFacultades } from "@/hooks/useFacultades";
 import { Stack, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -15,30 +14,7 @@ import {
 const SearchFacultades = () => {
   const router = useRouter();
   const [search, setSearch] = useState("");
-  const [facultades, setFacultades] = useState<Facultad[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-
-  const fetchFacultades = async () => {
-    try {
-      const data = await facultadService.getFacultades();
-      setFacultades(data);
-    } catch (error) {
-      console.error("Error al obtener facultades:", error);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchFacultades();
-  }, []);
-
-  const onRefresh = () => {
-    setRefreshing(true);
-    fetchFacultades();
-  };
+  const { facultades, loading, refreshing, refresh } = useFacultades();
 
   const filteredFacultades = facultades.filter(
     (f) =>
@@ -53,7 +29,7 @@ const SearchFacultades = () => {
           headerShown: true,
           title: "Buscar Facultades",
           headerBackButtonDisplayMode: "minimal",
-          headerTintColor: "#083e8c", // udvblue
+          headerTintColor: "#083e8c",
         }}
       />
       <UDVContainer edges={["bottom", "left", "right"]}>
@@ -109,7 +85,7 @@ const SearchFacultades = () => {
             refreshControl={
               <RefreshControl
                 refreshing={refreshing}
-                onRefresh={onRefresh}
+                onRefresh={refresh}
                 colors={["#083e8c"]}
               />
             }

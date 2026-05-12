@@ -9,11 +9,12 @@ import {
 } from "@/components/ui";
 import { GUATEMALA_DATA } from "@/constants/guatemala";
 import { NIVELES_ACADEMICOS } from "@/constants/titulos";
-import { facultadService } from "@/services/facultadService";
+import { useFacultades } from "@/hooks/useFacultades";
+import { useForm } from "@/hooks/useForm";
 import { investigadorService } from "@/services/investigadorService";
-import { Facultad, Titulo } from "@/types/api";
+import { Titulo } from "@/types/api";
 import { Stack, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -72,109 +73,93 @@ const SelectionModal = ({
 
 const RegisterInvestigador = () => {
   const router = useRouter();
-  const [loading, setLoading] = useState(false);
-  const [facultades, setFacultades] = useState<Facultad[]>([]);
-  const [loadingFacultades, setLoadingFacultades] = useState(true);
+  const {
+    facultades,
+    loading: loadingFacultades,
+    formattedForSelection: facultadOptions,
+  } = useFacultades();
 
-  // Modales
   const [facultadModalVisible, setFacultadModalVisible] = useState(false);
   const [nivelModalVisible, setNivelModalVisible] = useState(false);
   const [deptoModalVisible, setDeptoModalVisible] = useState(false);
   const [muniModalVisible, setMuniModalVisible] = useState(false);
 
-  const [form, setForm] = useState({
-    nombres: "",
-    apellidos: "",
-    cui: "",
-    correo: "",
-    facultadId: "",
-    areaCientifica: "",
-    telefono: "",
-    celular: "",
-    direccion: "",
-    municipioNacimiento: "",
-    departamentoNacimiento: "",
-    fechaNacimiento: "",
-  });
-
-  const [titulo, setTitulo] = useState<Titulo>({
-    nivelAcademico: "",
-    nombreTitulo: "",
-  });
-
-  useEffect(() => {
-    const loadFacultades = async () => {
-      try {
-        const data = await facultadService.getFacultades();
-        setFacultades(data);
-      } catch (error) {
-        Alert.alert("Error", "No se pudieron cargar las facultades.");
-      } finally {
-        setLoadingFacultades(false);
+  const {
+    values: form,
+    isSubmitting: loading,
+    handleChange,
+    setFieldValue,
+    handleSubmit,
+    isValidDate,
+    convertToApiDate,
+  } = useForm({
+    initialValues: {
+      nombres: "",
+      apellidos: "",
+      cui: "",
+      correo: "",
+      facultadId: "",
+      areaCientifica: "",
+      telefono: "",
+      celular: "",
+      direccion: "",
+      municipioNacimiento: "",
+      departamentoNacimiento: "",
+      fechaNacimiento: "",
+      tituloInicial: {
+        nivelAcademico: "",
+        nombreTitulo: "",
+      } as Titulo,
+    },
+    onSubmit: async (values) => {
+      if (
+        !values.nombres ||
+        !values.apellidos ||
+        !values.cui ||
+        !values.facultadId ||
+        !values.fechaNacimiento
+      ) {
+        Alert.alert("Error", "Por favor completa los campos obligatorios (*).");
+        return;
       }
-    };
-    loadFacultades();
-  }, []);
+      if (values.cui.length !== 13) {
+        Alert.alert("Error", "El CUI debe tener 13 dígitos.");
+        return;
+      }
+      if (!isValidDate(values.fechaNacimiento)) {
+        Alert.alert("Error", "La fecha de nacimiento no es válida.");
+        return;
+      }
 
-  const convertToApiDate = (dateStr: string) => {
-    if (!dateStr || dateStr.length !== 10) return "";
-    const [day, month, year] = dateStr.split("/");
-    return `${year}-${month}-${day}`;
-  };
+      try {
+        const payload = {
+          ...values,
+          fechaNacimiento: convertToApiDate(values.fechaNacimiento),
+          facultadId: Number(values.facultadId),
+          titulos:
+            values.tituloInicial.nivelAcademico &&
+            values.tituloInicial.nombreTitulo
+              ? [values.tituloInicial]
+              : [],
+        };
 
-  const isValidDate = (dateStr: string) => {
-    if (!dateStr || dateStr.length !== 10) return false;
-    const [day, month, year] = dateStr.split("/").map(Number);
-    if (month < 1 || month > 12) return false;
-    if (year < 1900 || year > new Date().getFullYear()) return false;
-    const daysInMonth = new Date(year, month, 0).getDate();
-    return day >= 1 && day <= daysInMonth;
-  };
+        delete (payload as any).tituloInicial;
+
+        await investigadorService.createInvestigador(payload as any);
+        Alert.alert("Éxito", "Investigador registrado correctamente.");
+        router.back();
+      } catch (error: any) {
+        Alert.alert(
+          "Error",
+          error.response?.data?.message || "Error en el registro.",
+        );
+      }
+    },
+  });
 
   const getFacultadNombre = () =>
     facultades.find((f) => f.id?.toString() === form.facultadId)?.nombre ||
     "Selecciona una facultad...";
-
-  const handleRegister = async () => {
-    if (
-      !form.nombres ||
-      !form.apellidos ||
-      !form.cui ||
-      !form.facultadId ||
-      !form.fechaNacimiento
-    ) {
-      Alert.alert("Error", "Por favor completa los campos obligatorios (*).");
-      return;
-    }
-    if (form.cui.length !== 13) {
-      Alert.alert("Error", "El CUI debe tener 13 dígitos.");
-      return;
-    }
-    if (!isValidDate(form.fechaNacimiento)) {
-      Alert.alert("Error", "La fecha de nacimiento no es válida.");
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const payload = {
-        ...form,
-        fechaNacimiento: convertToApiDate(form.fechaNacimiento),
-        facultadId: Number(form.facultadId),
-        titulos: titulo.nivelAcademico && titulo.nombreTitulo ? [titulo] : [],
-      };
-      await investigadorService.createInvestigador(payload);
-      Alert.alert("Éxito", "Investigador registrado correctamente.");
-      router.back();
-    } catch (error: any) {
-      Alert.alert(
-        "Error",
-        error.response?.data?.message || "Error en el registro.",
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const municipiosDisponibles =
     GUATEMALA_DATA.find((d) => d.nombre === form.departamentoNacimiento)
@@ -212,21 +197,21 @@ const RegisterInvestigador = () => {
               label="Nombres *"
               placeholder="Ej. Pedro"
               value={form.nombres}
-              onChangeText={(text) => setForm({ ...form, nombres: text })}
+              onChangeText={(text) => handleChange("nombres", text)}
               editable={!loading}
             />
             <UDVInput
               label="Apellidos *"
               placeholder="Ej. Paredes"
               value={form.apellidos}
-              onChangeText={(text) => setForm({ ...form, apellidos: text })}
+              onChangeText={(text) => handleChange("apellidos", text)}
               editable={!loading}
             />
             <UDVCuiInput
               label="CUI (DPI) *"
               placeholder="Ej. 1000200030101"
               value={form.cui}
-              onChangeText={(text) => setForm({ ...form, cui: text })}
+              onChangeText={(text) => handleChange("cui", text)}
               editable={!loading}
             />
 
@@ -234,9 +219,7 @@ const RegisterInvestigador = () => {
               label="Fecha de Nacimiento (DD/MM/AAAA) *"
               placeholder="Ej. 15/05/1990"
               value={form.fechaNacimiento}
-              onChangeText={(text) =>
-                setForm({ ...form, fechaNacimiento: text })
-              }
+              onChangeText={(text) => handleChange("fechaNacimiento", text)}
               editable={!loading}
             />
 
@@ -321,9 +304,7 @@ const RegisterInvestigador = () => {
               label="Área Científica"
               placeholder="Ej. Blockchain"
               value={form.areaCientifica}
-              onChangeText={(text) =>
-                setForm({ ...form, areaCientifica: text })
-              }
+              onChangeText={(text) => handleChange("areaCientifica", text)}
               editable={!loading}
             />
           </UDVCard>
@@ -337,7 +318,7 @@ const RegisterInvestigador = () => {
               autoCapitalize="none"
               autoCorrect={false}
               value={form.correo}
-              onChangeText={(text) => setForm({ ...form, correo: text })}
+              onChangeText={(text) => handleChange("correo", text)}
               editable={!loading}
             />
             <UDVInput
@@ -345,7 +326,7 @@ const RegisterInvestigador = () => {
               placeholder="Ej. 22223333"
               keyboardType="phone-pad"
               value={form.telefono}
-              onChangeText={(text) => setForm({ ...form, telefono: text })}
+              onChangeText={(text) => handleChange("telefono", text)}
               editable={!loading}
             />
             <UDVInput
@@ -353,14 +334,14 @@ const RegisterInvestigador = () => {
               placeholder="Ej. 44445555"
               keyboardType="phone-pad"
               value={form.celular}
-              onChangeText={(text) => setForm({ ...form, celular: text })}
+              onChangeText={(text) => handleChange("celular", text)}
               editable={!loading}
             />
             <UDVInput
               label="Dirección"
               placeholder="Ej. San José Pinula"
               value={form.direccion}
-              onChangeText={(text) => setForm({ ...form, direccion: text })}
+              onChangeText={(text) => handleChange("direccion", text)}
               editable={!loading}
               multiline
               numberOfLines={3}
@@ -383,21 +364,25 @@ const RegisterInvestigador = () => {
               >
                 <Text
                   className={
-                    titulo.nivelAcademico
+                    form.tituloInicial.nivelAcademico
                       ? "text-lg text-slate-800"
                       : "text-lg text-slate-400"
                   }
                 >
-                  {titulo.nivelAcademico || "Selecciona un nivel..."}
+                  {form.tituloInicial.nivelAcademico ||
+                    "Selecciona un nivel..."}
                 </Text>
               </TouchableOpacity>
             </View>
             <UDVInput
               label="Nombre del Título"
               placeholder="Ej. Ingeniero en Sistemas"
-              value={titulo.nombreTitulo}
+              value={form.tituloInicial.nombreTitulo}
               onChangeText={(text) =>
-                setTitulo({ ...titulo, nombreTitulo: text })
+                setFieldValue("tituloInicial", {
+                  ...form.tituloInicial,
+                  nombreTitulo: text,
+                })
               }
               editable={!loading}
             />
@@ -411,7 +396,7 @@ const RegisterInvestigador = () => {
                 <UDVButton
                   label="Registrar Investigador"
                   variant="primary"
-                  onPress={handleRegister}
+                  onPress={handleSubmit}
                 />
                 <UDVButton
                   label="Cancelar"
@@ -428,18 +413,20 @@ const RegisterInvestigador = () => {
         visible={facultadModalVisible}
         onClose={() => setFacultadModalVisible(false)}
         title="Selecciona Facultad"
-        options={facultades.map((f) => ({
-          label: f.nombre,
-          value: f.id?.toString() || "",
-        }))}
-        onSelect={(val) => setForm({ ...form, facultadId: val })}
+        options={facultadOptions}
+        onSelect={(val) => setFieldValue("facultadId", val)}
       />
       <SelectionModal
         visible={nivelModalVisible}
         onClose={() => setNivelModalVisible(false)}
         title="Nivel Académico"
         options={NIVELES_ACADEMICOS}
-        onSelect={(val) => setTitulo({ ...titulo, nivelAcademico: val })}
+        onSelect={(val) =>
+          setFieldValue("tituloInicial", {
+            ...form.tituloInicial,
+            nivelAcademico: val,
+          })
+        }
       />
 
       <SelectionModal
@@ -450,13 +437,10 @@ const RegisterInvestigador = () => {
           label: d.nombre,
           value: d.nombre,
         }))}
-        onSelect={(val) =>
-          setForm({
-            ...form,
-            departamentoNacimiento: val,
-            municipioNacimiento: "",
-          })
-        }
+        onSelect={(val) => {
+          setFieldValue("departamentoNacimiento", val);
+          setFieldValue("municipioNacimiento", "");
+        }}
       />
 
       <SelectionModal
@@ -464,7 +448,7 @@ const RegisterInvestigador = () => {
         onClose={() => setMuniModalVisible(false)}
         title="Selecciona Municipio"
         options={municipiosDisponibles.map((m) => ({ label: m, value: m }))}
-        onSelect={(val) => setForm({ ...form, municipioNacimiento: val })}
+        onSelect={(val) => setFieldValue("municipioNacimiento", val)}
       />
     </>
   );

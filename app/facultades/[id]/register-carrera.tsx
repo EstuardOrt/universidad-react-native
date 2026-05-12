@@ -1,8 +1,14 @@
-import { UDVButton, UDVCard, UDVContainer, UDVHeading, UDVInput } from "@/components/ui";
+import {
+  UDVButton,
+  UDVCard,
+  UDVContainer,
+  UDVHeading,
+  UDVInput,
+} from "@/components/ui";
+import { facultadService } from "@/services/facultadService";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { Alert, ScrollView, View, ActivityIndicator, Text } from "react-native";
-import { facultadService } from "@/services/facultadService";
+import { ActivityIndicator, Alert, ScrollView, Text, View } from "react-native";
 
 const RegisterCarrera = () => {
   const { id, nombreFacultad } = useLocalSearchParams();
@@ -30,7 +36,8 @@ const RegisterCarrera = () => {
       router.back();
     } catch (error: any) {
       console.error("Error al registrar carrera:", error);
-      const msg = error.response?.data?.message || "No se pudo conectar con el servidor.";
+      const msg =
+        error.response?.data?.message || "No se pudo conectar con el servidor.";
       Alert.alert("Error", msg);
     } finally {
       setLoading(false);
@@ -43,16 +50,21 @@ const RegisterCarrera = () => {
         options={{
           headerShown: true,
           title: "Registrar Carrera",
-          headerBackTitleVisible: false,
+          headerBackButtonDisplayMode: "minimal",
           headerTintColor: "#083e8c",
         }}
       />
       <UDVContainer keyboardAvoiding edges={["bottom", "left", "right"]}>
-        <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
           <UDVCard>
             <View className="mb-6">
               <UDVHeading>Nueva Carrera</UDVHeading>
-              <Text className="text-slate-500 mt-1">Para: {nombreFacultad}</Text>
+              <Text className="text-slate-500 mt-1">
+                Para: {nombreFacultad}
+              </Text>
             </View>
 
             <UDVInput

@@ -5,42 +5,45 @@ import {
   UDVHeading,
   UDVInput,
 } from "@/components/ui";
+import { useForm } from "@/hooks/useForm";
 import { facultadService } from "@/services/facultadService";
 import { Stack, useRouter } from "expo-router";
-import { useState } from "react";
 import { ActivityIndicator, Alert, ScrollView, View } from "react-native";
 
 const RegisterFacultad = () => {
   const router = useRouter();
-  const [loading, setLoading] = useState(false);
-  const [form, setForm] = useState({
-    nombre: "",
-    siglas: "",
-    nombreDecano: "",
-    telefono: "",
-    correo: "",
+
+  const {
+    values: form,
+    isSubmitting: loading,
+    handleChange,
+    handleSubmit,
+  } = useForm({
+    initialValues: {
+      nombre: "",
+      siglas: "",
+      nombreDecano: "",
+      telefono: "",
+      correo: "",
+    },
+    onSubmit: async (values) => {
+      if (!values.nombre || !values.siglas || !values.nombreDecano) {
+        Alert.alert("Error", "Los campos con * son obligatorios.");
+        return;
+      }
+
+      try {
+        await facultadService.createFacultad(values);
+        Alert.alert("Éxito", "Facultad registrada correctamente.");
+        router.back();
+      } catch (error: any) {
+        console.error("Error al registrar facultad:", error);
+        const msg =
+          error.response?.data?.message || "No se pudo conectar con el servidor.";
+        Alert.alert("Error", msg);
+      }
+    },
   });
-
-  const handleRegister = async () => {
-    if (!form.nombre || !form.siglas || !form.nombreDecano) {
-      Alert.alert("Error", "Los campos con * son obligatorios.");
-      return;
-    }
-
-    setLoading(true);
-    try {
-      await facultadService.createFacultad(form);
-      Alert.alert("Éxito", "Facultad registrada correctamente.");
-      router.back();
-    } catch (error: any) {
-      console.error("Error al registrar facultad:", error);
-      const msg =
-        error.response?.data?.message || "No se pudo conectar con el servidor.";
-      Alert.alert("Error", msg);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   return (
     <>
@@ -64,7 +67,7 @@ const RegisterFacultad = () => {
               label="Nombre de la Facultad *"
               placeholder="Ej. Facultad de Ingeniería"
               value={form.nombre}
-              onChangeText={(text) => setForm({ ...form, nombre: text })}
+              onChangeText={(text) => handleChange("nombre", text)}
               editable={!loading}
             />
 
@@ -72,7 +75,7 @@ const RegisterFacultad = () => {
               label="Siglas *"
               placeholder="Ej. FIUDV"
               value={form.siglas}
-              onChangeText={(text) => setForm({ ...form, siglas: text })}
+              onChangeText={(text) => handleChange("siglas", text)}
               editable={!loading}
             />
 
@@ -80,7 +83,7 @@ const RegisterFacultad = () => {
               label="Nombre del Decano *"
               placeholder="Ej. Ing. Mario Pérez"
               value={form.nombreDecano}
-              onChangeText={(text) => setForm({ ...form, nombreDecano: text })}
+              onChangeText={(text) => handleChange("nombreDecano", text)}
               editable={!loading}
             />
 
@@ -89,7 +92,7 @@ const RegisterFacultad = () => {
               placeholder="Ej. 1234-5678"
               keyboardType="phone-pad"
               value={form.telefono}
-              onChangeText={(text) => setForm({ ...form, telefono: text })}
+              onChangeText={(text) => handleChange("telefono", text)}
               editable={!loading}
             />
 
@@ -99,7 +102,7 @@ const RegisterFacultad = () => {
               keyboardType="email-address"
               autoCapitalize="none"
               value={form.correo}
-              onChangeText={(text) => setForm({ ...form, correo: text })}
+              onChangeText={(text) => handleChange("correo", text)}
               editable={!loading}
             />
 
@@ -111,7 +114,7 @@ const RegisterFacultad = () => {
                   <UDVButton
                     label="Guardar Facultad"
                     variant="primary"
-                    onPress={handleRegister}
+                    onPress={handleSubmit}
                   />
                   <UDVButton
                     label="Cancelar"

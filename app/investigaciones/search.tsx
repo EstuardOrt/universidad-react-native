@@ -7,6 +7,7 @@ import {
 } from "@/components/ui";
 import { useFacultades } from "@/hooks/useFacultades";
 import { useSearch } from "@/hooks/useSearch";
+import { useSelectionModal } from "@/hooks/useSelectionModal";
 import { investigacionService } from "@/services/investigacionService";
 import { investigadorService } from "@/services/investigadorService";
 import { Investigador, Proyecto } from "@/types/api";
@@ -16,7 +17,6 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
-  Keyboard,
   Modal,
   Text,
   TouchableOpacity,
@@ -126,11 +126,12 @@ const SearchInvestigacion = () => {
     filteredData: filteredProyectos,
   } = useSearch<Proyecto>(proyectos, filterConfig);
 
-  const [facultadModalVisible, setFacultadModalVisible] = useState(false);
-  const [investigadorModalVisible, setInvestigadorModalVisible] =
-    useState(false);
+  const facultadModal = useSelectionModal();
+  const investigadorModal = useSelectionModal();
+  const addMemberModal = useSelectionModal();
+  const memberFacultadModal = useSelectionModal();
+  const memberInvestigadorModal = useSelectionModal();
 
-  const [addMemberModalVisible, setAddMemberModalVisible] = useState(false);
   const [selectedProyectoId, setSelectedProyectoId] = useState<number | null>(
     null,
   );
@@ -140,11 +141,6 @@ const SearchInvestigacion = () => {
     Investigador[]
   >([]);
   const [addingMember, setAddingMember] = useState(false);
-
-  const [memberFacultadModalVisible, setMemberFacultadModalVisible] =
-    useState(false);
-  const [memberInvestigadorModalVisible, setMemberInvestigadorModalVisible] =
-    useState(false);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -232,7 +228,7 @@ const SearchInvestigacion = () => {
         Number(memberInvestigadorId),
       );
       Alert.alert("Éxito", "Investigador agregado al equipo de trabajo.");
-      setAddMemberModalVisible(false);
+      addMemberModal.close();
       setMemberFacultadId("");
       setMemberInvestigadorId("");
 
@@ -248,11 +244,10 @@ const SearchInvestigacion = () => {
   };
 
   const openAddMemberModal = (proyectoId: number) => {
-    Keyboard.dismiss();
     setSelectedProyectoId(proyectoId);
     setMemberFacultadId("");
     setMemberInvestigadorId("");
-    setAddMemberModalVisible(true);
+    addMemberModal.open();
   };
 
   const getFacultadNombre = (id: string) =>
@@ -306,10 +301,7 @@ const SearchInvestigacion = () => {
                     Filtrar por Facultad
                   </Text>
                   <TouchableOpacity
-                    onPress={() => {
-                      Keyboard.dismiss();
-                      setFacultadModalVisible(true);
-                    }}
+                    onPress={() => facultadModal.open(filters.facultadId)}
                     className="bg-white border border-slate-200 p-4 rounded-lg"
                   >
                     <Text
@@ -331,10 +323,7 @@ const SearchInvestigacion = () => {
                         Filtrar por Investigador
                       </Text>
                       <TouchableOpacity
-                        onPress={() => {
-                          Keyboard.dismiss();
-                          setInvestigadorModalVisible(true);
-                        }}
+                        onPress={() => investigadorModal.open(filters.investigadorId)}
                         className="bg-white border border-slate-200 p-4 rounded-lg flex-row justify-between items-center"
                       >
                         <Text
@@ -433,8 +422,8 @@ const SearchInvestigacion = () => {
       </UDVContainer>
 
       <SelectionModal
-        visible={facultadModalVisible}
-        onClose={() => setFacultadModalVisible(false)}
+        visible={facultadModal.isVisible}
+        onClose={facultadModal.close}
         title="Facultad"
         options={[
           { label: "Cualquier Facultad", value: "" },
@@ -446,8 +435,8 @@ const SearchInvestigacion = () => {
       />
 
       <SelectionModal
-        visible={investigadorModalVisible}
-        onClose={() => setInvestigadorModalVisible(false)}
+        visible={investigadorModal.isVisible}
+        onClose={investigadorModal.close}
         title="Investigador"
         options={[
           { label: "Cualquier Investigador", value: "" },
@@ -459,7 +448,7 @@ const SearchInvestigacion = () => {
         onSelect={(val) => updateFilter("investigadorId", val)}
       />
 
-      <Modal visible={addMemberModalVisible} transparent animationType="fade">
+      <Modal visible={addMemberModal.isVisible} transparent animationType="fade">
         <View className="flex-1 justify-center bg-black/70 px-6">
           <View className="bg-white rounded-2xl p-6 shadow-2xl">
             <UDVHeading className="mb-4">Agregar al Equipo</UDVHeading>
@@ -470,9 +459,8 @@ const SearchInvestigacion = () => {
               </Text>
               <TouchableOpacity
                 onPress={() => {
-                  Keyboard.dismiss();
-                  setAddMemberModalVisible(false);
-                  setTimeout(() => setMemberFacultadModalVisible(true), 100);
+                  addMemberModal.close();
+                  setTimeout(() => memberFacultadModal.open(memberFacultadId), 100);
                 }}
                 className="border border-slate-200 p-4 rounded-lg bg-slate-50"
               >
@@ -494,10 +482,9 @@ const SearchInvestigacion = () => {
                 </Text>
                 <TouchableOpacity
                   onPress={() => {
-                    Keyboard.dismiss();
-                    setAddMemberModalVisible(false);
+                    addMemberModal.close();
                     setTimeout(
-                      () => setMemberInvestigadorModalVisible(true),
+                      () => memberInvestigadorModal.open(memberInvestigadorId),
                       100,
                     );
                   }}
@@ -522,7 +509,7 @@ const SearchInvestigacion = () => {
                 <UDVButton
                   label="Cancelar"
                   variant="outline"
-                  onPress={() => setAddMemberModalVisible(false)}
+                  onPress={addMemberModal.close}
                 />
               </View>
               <View className="flex-1">
@@ -538,25 +525,25 @@ const SearchInvestigacion = () => {
       </Modal>
 
       <SelectionModal
-        visible={memberFacultadModalVisible}
+        visible={memberFacultadModal.isVisible}
         onClose={() => {
-          setMemberFacultadModalVisible(false);
-          setTimeout(() => setAddMemberModalVisible(true), 100);
+          memberFacultadModal.close();
+          setTimeout(addMemberModal.open, 100);
         }}
         title="Facultad del Miembro"
         options={facultadOptions}
         onSelect={(val) => {
           setMemberFacultadId(val);
-          setMemberFacultadModalVisible(false);
-          setTimeout(() => setAddMemberModalVisible(true), 100);
+          memberFacultadModal.close();
+          setTimeout(addMemberModal.open, 100);
         }}
       />
 
       <SelectionModal
-        visible={memberInvestigadorModalVisible}
+        visible={memberInvestigadorModal.isVisible}
         onClose={() => {
-          setMemberInvestigadorModalVisible(false);
-          setTimeout(() => setAddMemberModalVisible(true), 100);
+          memberInvestigadorModal.close();
+          setTimeout(addMemberModal.open, 100);
         }}
         title="Seleccionar Investigador"
         options={memberInvestigadores.map((i) => ({
@@ -565,8 +552,8 @@ const SearchInvestigacion = () => {
         }))}
         onSelect={(val) => {
           setMemberInvestigadorId(val);
-          setMemberInvestigadorModalVisible(false);
-          setTimeout(() => setAddMemberModalVisible(true), 100);
+          memberInvestigadorModal.close();
+          setTimeout(addMemberModal.open, 100);
         }}
       />
     </>

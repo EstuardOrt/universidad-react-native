@@ -9,17 +9,18 @@ import {
 } from "@/components/ui";
 import { GUATEMALA_DATA } from "@/constants/guatemala";
 import { NIVELES_ACADEMICOS } from "@/constants/titulos";
-import { facultadService } from "@/services/facultadService";
+import { useFacultades } from "@/hooks/useFacultades";
+import { useForm } from "@/hooks/useForm";
+import { useSelectionModal } from "@/hooks/useSelectionModal";
 import { investigadorService } from "@/services/investigadorService";
-import { Facultad, Investigador, Titulo } from "@/types/api";
+import { Investigador, Titulo } from "@/types/api";
 import { Stack } from "expo-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   ActivityIndicator,
   Alert,
   FlatList,
   Image,
-  Keyboard,
   Modal,
   ScrollView,
   Text,
@@ -72,38 +73,105 @@ const SelectionModal = ({
 );
 
 const SearchInvestigador = () => {
+  const {
+    facultades,
+    loading: loadingFacultades,
+    formattedForSelection: facultadOptions,
+  } = useFacultades();
+
   const [searchCui, setSearchCui] = useState("");
   const [loading, setLoading] = useState(false);
   const [investigador, setInvestigador] = useState<Investigador | null>(null);
   const [isEditingPersonal, setIsEditingPersonal] = useState(false);
   const [isEditingContact, setIsEditingContact] = useState(false);
-  const [facultades, setFacultades] = useState<Facultad[]>([]);
 
   // Modales
-  const [facultadModalVisible, setFacultadModalVisible] = useState(false);
-  const [deptoModalVisible, setDeptoModalVisible] = useState(false);
-  const [muniModalVisible, setMuniModalVisible] = useState(false);
-  const [nivelModalVisible, setNivelModalVisible] = useState(false);
-  const [addTitleModalVisible, setAddTitleModalVisible] = useState(false);
+  const facultadModal = useSelectionModal();
+  const deptoModal = useSelectionModal();
+  const muniModal = useSelectionModal();
+  const nivelModal = useSelectionModal();
+  const addTitleModal = useSelectionModal();
 
-  const [form, setForm] = useState<Investigador | null>(null);
+  const profileForm = useForm({
+    initialValues: {
+      nombres: "",
+      apellidos: "",
+      cui: "",
+      correo: "",
+      facultadId: 0,
+      areaCientifica: "",
+      telefono: "",
+      celular: "",
+      direccion: "",
+      municipioNacimiento: "",
+      departamentoNacimiento: "",
+      fechaNacimiento: "",
+    },
+    onSubmit: async (values) => {
+      if (!investigador?.id) return;
 
-  const [nuevoTitulo, setNuevoTitulo] = useState<Titulo>({
-    nivelAcademico: "",
-    nombreTitulo: "",
+      if (!values.nombres || !values.apellidos || !values.fechaNacimiento) {
+        Alert.alert("Error", "Completa los campos obligatorios.");
+        return;
+      }
+
+      if (!profileForm.isValidDate(values.fechaNacimiento)) {
+        Alert.alert("Error", "La fecha de nacimiento no es válida.");
+        return;
+      }
+
+      setLoading(true);
+      try {
+        const payload = {
+          ...values,
+          fechaNacimiento: profileForm.convertToApiDate(values.fechaNacimiento),
+          titulos: investigador.titulos,
+        };
+
+        await investigadorService.updateInvestigador(investigador.id, payload as any);
+        Alert.alert("Éxito", "Datos actualizados correctamente.");
+
+        setIsEditingPersonal(false);
+        setIsEditingContact(false);
+
+        handleSearch();
+      } catch (error: any) {
+        Alert.alert(
+          "Error",
+          error.response?.data?.message ||
+            "No se pudo actualizar el investigador.",
+        );
+      } finally {
+        setLoading(false);
+      }
+    },
   });
 
-  useEffect(() => {
-    const loadFacultades = async () => {
-      try {
-        const data = await facultadService.getFacultades();
-        setFacultades(data);
-      } catch (error) {
-        console.error("Error cargando facultades", error);
+  const titleForm = useForm({
+    initialValues: {
+      nivelAcademico: "",
+      nombreTitulo: "",
+    },
+    onSubmit: async (values) => {
+      if (!values.nivelAcademico || !values.nombreTitulo) {
+        Alert.alert("Error", "Completa los datos del título.");
+        return;
       }
-    };
-    loadFacultades();
-  }, []);
+
+      setLoading(true);
+      try {
+        await investigadorService.addTitulo(searchCui, values);
+        Alert.alert("Éxito", "Título agregado correctamente.");
+        addTitleModal.close();
+        titleForm.setValues({ nivelAcademico: "", nombreTitulo: "" });
+        handleSearch();
+      } catch (error) {
+        Alert.alert("Error", "No se pudo agregar el título.");
+      } finally {
+        setLoading(false);
+      }
+    },
+  });
 
   const handleSearch = async () => {
     if (!searchCui) {
@@ -116,7 +184,20 @@ const SearchInvestigador = () => {
       const data = await investigadorService.getInvestigadorByCUI(searchCui);
       const visualDate = data.fechaNacimiento.split("-").reverse().join("/");
       setInvestigador(data);
-      setForm({ ...data, fechaNacimiento: visualDate });
+      profileForm.setValues({
+        nombres: data.nombres,
+        apellidos: data.apellidos,
+        cui: data.cui,
+        correo: data.correo,
+        facultadId: data.facultadId,
+        areaCientifica: data.areaCientifica,
+        telefono: data.telefono,
+        celular: data.celular,
+        direccion: data.direccion,
+        municipioNacimiento: data.municipioNacimiento || "",
+        departamentoNacimiento: data.departamentoNacimiento || "",
+        fechaNacimiento: visualDate,
+      });
       setIsEditingPersonal(false);
       setIsEditingContact(false);
     } catch (error: any) {
@@ -130,69 +211,24 @@ const SearchInvestigador = () => {
     }
   };
 
-  const handleUpdate = async (section: "personal" | "contact") => {
-    if (!form || !investigador?.id) return;
-
-    if (!form.nombres || !form.apellidos || !form.fechaNacimiento) {
-      Alert.alert("Error", "Completa los campos obligatorios.");
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const [day, month, year] = form.fechaNacimiento.split("/");
-      const apiDate = `${year}-${month}-${day}`;
-
-      const payload = {
-        ...form,
-        fechaNacimiento: apiDate,
-        titulos: investigador.titulos,
-      };
-
-      await investigadorService.updateInvestigador(investigador.id, payload);
-      Alert.alert("Éxito", "Datos actualizados correctamente.");
-
-      if (section === "personal") setIsEditingPersonal(false);
-      if (section === "contact") setIsEditingContact(false);
-
-      handleSearch();
-    } catch (error: any) {
-      Alert.alert(
-        "Error",
-        error.response?.data?.message ||
-          "No se pudo actualizar el investigador.",
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleAddTitulo = async () => {
-    if (!nuevoTitulo.nivelAcademico || !nuevoTitulo.nombreTitulo) {
-      Alert.alert("Error", "Completa los datos del título.");
-      return;
-    }
-
-    setLoading(true);
-    try {
-      await investigadorService.addTitulo(searchCui, nuevoTitulo);
-      Alert.alert("Éxito", "Título agregado correctamente.");
-      setAddTitleModalVisible(false);
-      setNuevoTitulo({ nivelAcademico: "", nombreTitulo: "" });
-      handleSearch();
-    } catch (error) {
-      Alert.alert("Error", "No se pudo agregar el título.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const getFacultadNombre = () =>
-    facultades.find((f) => f.id === form?.facultadId)?.nombre ||
+    facultades.find((f) => f.id === profileForm.values.facultadId)?.nombre ||
     "Selecciona una facultad...";
+
   const municipiosDisponibles =
-    GUATEMALA_DATA.find((d) => d.nombre === form?.departamentoNacimiento)
+    GUATEMALA_DATA.find((d) => d.nombre === profileForm.values.departamentoNacimiento)
       ?.municipios || [];
+
+  if (loadingFacultades) {
+    return (
+      <UDVContainer>
+        <View className="flex-1 justify-center items-center">
+          <ActivityIndicator size="large" color="#083e8c" />
+          <Text className="mt-4 text-slate-500">Cargando datos...</Text>
+        </View>
+      </UDVContainer>
+    );
+  }
 
   return (
     <>
@@ -235,7 +271,7 @@ const SearchInvestigador = () => {
             <ActivityIndicator size="large" color="#083e8c" />
           )}
 
-          {investigador && form && (
+          {investigador && (
             <>
               <UDVCard>
                 <View className="flex-row justify-between items-center mb-6">
@@ -258,28 +294,23 @@ const SearchInvestigador = () => {
 
                 <UDVInput
                   label="Nombres"
-                  value={form.nombres}
-                  onChangeText={(text) => setForm({ ...form, nombres: text })}
+                  value={profileForm.values.nombres}
+                  onChangeText={(text) => profileForm.handleChange("nombres", text)}
                   editable={isEditingPersonal}
                 />
                 <UDVInput
                   label="Apellidos"
-                  value={form.apellidos}
-                  onChangeText={(text) => setForm({ ...form, apellidos: text })}
+                  value={profileForm.values.apellidos}
+                  onChangeText={(text) => profileForm.handleChange("apellidos", text)}
                   editable={isEditingPersonal}
                 />
 
-                <UDVInput label="CUI" value={form.cui} editable={false} />
+                <UDVInput label="CUI" value={profileForm.values.cui} editable={false} />
 
                 <UDVDateInput
                   label="Fecha de Nacimiento"
-                  value={form.fechaNacimiento}
-                  onChangeText={(text) =>
-                    setForm({
-                      ...form,
-                      fechaNacimiento: text,
-                    })
-                  }
+                  value={profileForm.values.fechaNacimiento}
+                  onChangeText={(text) => profileForm.handleChange("fechaNacimiento", text)}
                   editable={isEditingPersonal}
                 />
 
@@ -288,14 +319,12 @@ const SearchInvestigador = () => {
                     Departamento
                   </Text>
                   <TouchableOpacity
-                    onPress={() => {
-                      (Keyboard.dismiss(), setDeptoModalVisible(true));
-                    }}
+                    onPress={() => deptoModal.open(profileForm.values.departamentoNacimiento)}
                     className={`bg-white border border-slate-200 p-4 rounded-lg ${!isEditingPersonal ? "opacity-50 bg-slate-50" : ""}`}
                     disabled={!isEditingPersonal}
                   >
                     <Text className="text-lg text-slate-800">
-                      {form.departamentoNacimiento || "No especificado"}
+                      {profileForm.values.departamentoNacimiento || "No especificado"}
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -305,14 +334,12 @@ const SearchInvestigador = () => {
                     Municipio
                   </Text>
                   <TouchableOpacity
-                    onPress={() => {
-                      (Keyboard.dismiss(), setMuniModalVisible(true));
-                    }}
+                    onPress={() => muniModal.open(profileForm.values.municipioNacimiento)}
                     className={`bg-white border border-slate-200 p-4 rounded-lg ${!isEditingPersonal ? "opacity-50 bg-slate-50" : ""}`}
                     disabled={!isEditingPersonal}
                   >
                     <Text className="text-lg text-slate-800">
-                      {form.municipioNacimiento || "No especificado"}
+                      {profileForm.values.municipioNacimiento || "No especificado"}
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -322,10 +349,7 @@ const SearchInvestigador = () => {
                     Facultad
                   </Text>
                   <TouchableOpacity
-                    onPress={() => {
-                      Keyboard.dismiss();
-                      setFacultadModalVisible(true);
-                    }}
+                    onPress={() => facultadModal.open(profileForm.values.facultadId?.toString())}
                     className={`bg-white border border-slate-200 p-4 rounded-lg ${!isEditingPersonal ? "opacity-50 bg-slate-50" : ""}`}
                     disabled={!isEditingPersonal}
                   >
@@ -337,9 +361,9 @@ const SearchInvestigador = () => {
 
                 <UDVInput
                   label="Área Científica"
-                  value={form.areaCientifica}
+                  value={profileForm.values.areaCientifica}
                   onChangeText={(text) =>
-                    setForm({ ...form, areaCientifica: text })
+                    profileForm.handleChange("areaCientifica", text)
                   }
                   editable={isEditingPersonal}
                 />
@@ -349,7 +373,7 @@ const SearchInvestigador = () => {
                     <UDVButton
                       label="Guardar Datos Personales"
                       variant="primary"
-                      onPress={() => handleUpdate("personal")}
+                      onPress={profileForm.handleSubmit}
                     />
                   </View>
                 )}
@@ -373,26 +397,26 @@ const SearchInvestigador = () => {
 
                 <UDVInput
                   label="Correo"
-                  value={form.correo}
-                  onChangeText={(text) => setForm({ ...form, correo: text })}
+                  value={profileForm.values.correo}
+                  onChangeText={(text) => profileForm.handleChange("correo", text)}
                   editable={isEditingContact}
                 />
                 <UDVInput
                   label="Teléfono"
-                  value={form.telefono}
-                  onChangeText={(text) => setForm({ ...form, telefono: text })}
+                  value={profileForm.values.telefono}
+                  onChangeText={(text) => profileForm.handleChange("telefono", text)}
                   editable={isEditingContact}
                 />
                 <UDVInput
                   label="Celular"
-                  value={form.celular}
-                  onChangeText={(text) => setForm({ ...form, celular: text })}
+                  value={profileForm.values.celular}
+                  onChangeText={(text) => profileForm.handleChange("celular", text)}
                   editable={isEditingContact}
                 />
                 <UDVInput
                   label="Dirección"
-                  value={form.direccion}
-                  onChangeText={(text) => setForm({ ...form, direccion: text })}
+                  value={profileForm.values.direccion}
+                  onChangeText={(text) => profileForm.handleChange("direccion", text)}
                   editable={isEditingContact}
                   multiline
                   numberOfLines={3}
@@ -403,7 +427,7 @@ const SearchInvestigador = () => {
                     <UDVButton
                       label="Guardar Contacto"
                       variant="primary"
-                      onPress={() => handleUpdate("contact")}
+                      onPress={profileForm.handleSubmit}
                     />
                   </View>
                 )}
@@ -413,10 +437,7 @@ const SearchInvestigador = () => {
                 <View className="flex-row justify-between items-center mb-6">
                   <UDVHeading className="mb-0">Títulos Académicos</UDVHeading>
                   <TouchableOpacity
-                    onPress={() => {
-                      Keyboard.dismiss();
-                      setAddTitleModalVisible(true);
-                    }}
+                    onPress={() => addTitleModal.open()}
                   >
                     <Image
                       source={require("@/assets/icons/agregar.png")}
@@ -451,47 +472,36 @@ const SearchInvestigador = () => {
       </UDVContainer>
 
       <SelectionModal
-        visible={facultadModalVisible}
-        onClose={() => setFacultadModalVisible(false)}
+        visible={facultadModal.isVisible}
+        onClose={facultadModal.close}
         title="Facultad"
-        options={facultades.map((f) => ({
-          label: f.nombre,
-          value: f.id?.toString() || "",
-        }))}
-        onSelect={(val) =>
-          form && setForm({ ...form, facultadId: Number(val) })
-        }
+        options={facultadOptions}
+        onSelect={(val) => profileForm.setFieldValue("facultadId", Number(val))}
       />
 
       <SelectionModal
-        visible={deptoModalVisible}
-        onClose={() => setDeptoModalVisible(false)}
+        visible={deptoModal.isVisible}
+        onClose={deptoModal.close}
         title="Departamento"
         options={GUATEMALA_DATA.map((d) => ({
           label: d.nombre,
           value: d.nombre,
         }))}
-        onSelect={(val) =>
-          form &&
-          setForm({
-            ...form,
-            departamentoNacimiento: val,
-            municipioNacimiento: "",
-          })
-        }
+        onSelect={(val) => {
+          profileForm.setFieldValue("departamentoNacimiento", val);
+          profileForm.setFieldValue("municipioNacimiento", "");
+        }}
       />
 
       <SelectionModal
-        visible={muniModalVisible}
-        onClose={() => setMuniModalVisible(false)}
+        visible={muniModal.isVisible}
+        onClose={muniModal.close}
         title="Municipio"
         options={municipiosDisponibles.map((m) => ({ label: m, value: m }))}
-        onSelect={(val) =>
-          form && setForm({ ...form, municipioNacimiento: val })
-        }
+        onSelect={(val) => profileForm.setFieldValue("municipioNacimiento", val)}
       />
 
-      <Modal visible={addTitleModalVisible} transparent animationType="fade">
+      <Modal visible={addTitleModal.isVisible} transparent animationType="fade">
         <View className="flex-1 justify-center bg-black/70 px-6">
           <View className="bg-white rounded-2xl p-6 shadow-2xl">
             <UDVHeading>Nuevo Título</UDVHeading>
@@ -502,20 +512,19 @@ const SearchInvestigador = () => {
               </Text>
               <TouchableOpacity
                 onPress={() => {
-                  Keyboard.dismiss();
-                  setAddTitleModalVisible(false);
-                  setTimeout(() => setNivelModalVisible(true), 100);
+                  addTitleModal.close();
+                  setTimeout(() => nivelModal.open(titleForm.values.nivelAcademico), 100);
                 }}
                 className="border border-slate-200 p-4 rounded-lg bg-slate-50"
               >
                 <Text
                   className={
-                    nuevoTitulo.nivelAcademico
+                    titleForm.values.nivelAcademico
                       ? "text-slate-800"
                       : "text-slate-400"
                   }
                 >
-                  {nuevoTitulo.nivelAcademico || "Selecciona nivel..."}
+                  {titleForm.values.nivelAcademico || "Selecciona nivel..."}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -523,9 +532,9 @@ const SearchInvestigador = () => {
             <UDVInput
               label="Nombre del Título"
               placeholder="Ej. Magíster en IA"
-              value={nuevoTitulo.nombreTitulo}
+              value={titleForm.values.nombreTitulo}
               onChangeText={(text) =>
-                setNuevoTitulo({ ...nuevoTitulo, nombreTitulo: text })
+                titleForm.handleChange("nombreTitulo", text)
               }
             />
 
@@ -534,14 +543,14 @@ const SearchInvestigador = () => {
                 <UDVButton
                   label="Cancelar"
                   variant="outline"
-                  onPress={() => setAddTitleModalVisible(false)}
+                  onPress={addTitleModal.close}
                 />
               </View>
               <View className="flex-1">
                 <UDVButton
                   label="Guardar"
                   variant="primary"
-                  onPress={handleAddTitulo}
+                  onPress={titleForm.handleSubmit}
                 />
               </View>
             </View>
@@ -550,17 +559,17 @@ const SearchInvestigador = () => {
       </Modal>
 
       <SelectionModal
-        visible={nivelModalVisible}
+        visible={nivelModal.isVisible}
         onClose={() => {
-          setNivelModalVisible(false);
-          setTimeout(() => setAddTitleModalVisible(true), 100);
+          nivelModal.close();
+          setTimeout(addTitleModal.open, 100);
         }}
         title="Nivel Académico"
         options={NIVELES_ACADEMICOS}
         onSelect={(val) => {
-          setNuevoTitulo({ ...nuevoTitulo, nivelAcademico: val });
-          setNivelModalVisible(false);
-          setTimeout(() => setAddTitleModalVisible(true), 100);
+          titleForm.setFieldValue("nivelAcademico", val);
+          nivelModal.close();
+          setTimeout(addTitleModal.open, 100);
         }}
       />
     </>

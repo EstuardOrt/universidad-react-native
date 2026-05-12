@@ -1,7 +1,9 @@
 import { UDVCard, UDVContainer, UDVHeading, UDVInput } from "@/components/ui";
 import { useFacultades } from "@/hooks/useFacultades";
+import { useSearch } from "@/hooks/useSearch";
+import { Facultad } from "@/types/api";
 import { Stack, useRouter } from "expo-router";
-import { useState } from "react";
+import { useCallback } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -13,14 +15,20 @@ import {
 
 const SearchFacultades = () => {
   const router = useRouter();
-  const [search, setSearch] = useState("");
   const { facultades, loading, refreshing, refresh } = useFacultades();
 
-  const filteredFacultades = facultades.filter(
-    (f) =>
-      f.nombre.toLowerCase().includes(search.toLowerCase()) ||
-      f.siglas.toLowerCase().includes(search.toLowerCase()),
-  );
+  const filterConfig = useCallback((item: Facultad, query: string) => {
+    return (
+      item.nombre.toLowerCase().includes(query.toLowerCase()) ||
+      item.siglas.toLowerCase().includes(query.toLowerCase())
+    );
+  }, []);
+
+  const {
+    query: search,
+    setQuery: setSearch,
+    filteredData: filteredFacultades,
+  } = useSearch<Facultad>(facultades, filterConfig);
 
   return (
     <>

@@ -11,15 +11,14 @@ import { GUATEMALA_DATA } from "@/constants/guatemala";
 import { NIVELES_ACADEMICOS } from "@/constants/titulos";
 import { useFacultades } from "@/hooks/useFacultades";
 import { useForm } from "@/hooks/useForm";
+import { useSelectionModal } from "@/hooks/useSelectionModal";
 import { investigadorService } from "@/services/investigadorService";
 import { Titulo } from "@/types/api";
 import { Stack, useRouter } from "expo-router";
-import { useState } from "react";
 import {
   ActivityIndicator,
   Alert,
   FlatList,
-  Keyboard,
   Modal,
   ScrollView,
   Text,
@@ -79,10 +78,10 @@ const RegisterInvestigador = () => {
     formattedForSelection: facultadOptions,
   } = useFacultades();
 
-  const [facultadModalVisible, setFacultadModalVisible] = useState(false);
-  const [nivelModalVisible, setNivelModalVisible] = useState(false);
-  const [deptoModalVisible, setDeptoModalVisible] = useState(false);
-  const [muniModalVisible, setMuniModalVisible] = useState(false);
+  const facultadModal = useSelectionModal();
+  const nivelModal = useSelectionModal();
+  const deptoModal = useSelectionModal();
+  const muniModal = useSelectionModal();
 
   const {
     values: form,
@@ -228,9 +227,7 @@ const RegisterInvestigador = () => {
                 Departamento de Nacimiento
               </Text>
               <TouchableOpacity
-                onPress={() => {
-                  (Keyboard.dismiss(), setDeptoModalVisible(true));
-                }}
+                onPress={() => deptoModal.open(form.departamentoNacimiento)}
                 className="bg-white border border-slate-200 p-4 rounded-lg"
                 disabled={loading}
               >
@@ -252,13 +249,11 @@ const RegisterInvestigador = () => {
               </Text>
               <TouchableOpacity
                 onPress={() => {
-                  (form.departamentoNacimiento
-                    ? setMuniModalVisible(true)
-                    : Alert.alert(
-                        "Aviso",
-                        "Primero selecciona un departamento",
-                      ),
-                    Keyboard.dismiss());
+                  if (form.departamentoNacimiento) {
+                    muniModal.open(form.municipioNacimiento);
+                  } else {
+                    Alert.alert("Aviso", "Primero selecciona un departamento");
+                  }
                 }}
                 className="bg-white border border-slate-200 p-4 rounded-lg"
                 disabled={loading}
@@ -280,11 +275,7 @@ const RegisterInvestigador = () => {
                 Facultad de Adscripción *
               </Text>
               <TouchableOpacity
-                onPress={() => {
-                  {
-                    (Keyboard.dismiss(), setFacultadModalVisible(true));
-                  }
-                }}
+                onPress={() => facultadModal.open(form.facultadId)}
                 className="bg-white border border-slate-200 p-4 rounded-lg"
                 disabled={loading}
               >
@@ -355,10 +346,7 @@ const RegisterInvestigador = () => {
                 Nivel Académico
               </Text>
               <TouchableOpacity
-                onPress={() => {
-                  Keyboard.dismiss();
-                  setNivelModalVisible(true);
-                }}
+                onPress={() => nivelModal.open(form.tituloInicial.nivelAcademico)}
                 className="bg-white border border-slate-200 p-4 rounded-lg"
                 disabled={loading}
               >
@@ -410,15 +398,15 @@ const RegisterInvestigador = () => {
       </UDVContainer>
 
       <SelectionModal
-        visible={facultadModalVisible}
-        onClose={() => setFacultadModalVisible(false)}
+        visible={facultadModal.isVisible}
+        onClose={facultadModal.close}
         title="Selecciona Facultad"
         options={facultadOptions}
         onSelect={(val) => setFieldValue("facultadId", val)}
       />
       <SelectionModal
-        visible={nivelModalVisible}
-        onClose={() => setNivelModalVisible(false)}
+        visible={nivelModal.isVisible}
+        onClose={nivelModal.close}
         title="Nivel Académico"
         options={NIVELES_ACADEMICOS}
         onSelect={(val) =>
@@ -430,8 +418,8 @@ const RegisterInvestigador = () => {
       />
 
       <SelectionModal
-        visible={deptoModalVisible}
-        onClose={() => setDeptoModalVisible(false)}
+        visible={deptoModal.isVisible}
+        onClose={deptoModal.close}
         title="Selecciona Departamento"
         options={GUATEMALA_DATA.map((d) => ({
           label: d.nombre,
@@ -444,8 +432,8 @@ const RegisterInvestigador = () => {
       />
 
       <SelectionModal
-        visible={muniModalVisible}
-        onClose={() => setMuniModalVisible(false)}
+        visible={muniModal.isVisible}
+        onClose={muniModal.close}
         title="Selecciona Municipio"
         options={municipiosDisponibles.map((m) => ({ label: m, value: m }))}
         onSelect={(val) => setFieldValue("municipioNacimiento", val)}
